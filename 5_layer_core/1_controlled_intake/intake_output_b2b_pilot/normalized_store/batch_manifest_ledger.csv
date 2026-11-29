@@ -1,0 +1,4 @@
+batch_id,source_file,rows_expected,rows_received,rows_accepted,rows_quarantined,rows_unanalyzed,unknown_event_time_count,unknown_customer_count,priority_flagged_count,stale_count,status
+BATCH_20261126_B2B_GEN,service_case_feedback.csv,300,300,294,6,6,16,20,68,0,VERIFIED
+BATCH_20261126_B2B_GEN,curated_correspondence.csv,300,300,299,1,0,13,17,0,0,VERIFIED
+BATCH_20261126_B2B_GEN,survey_responses.csv,300,300,298,2,2,14,18,29,0,VERIFIED

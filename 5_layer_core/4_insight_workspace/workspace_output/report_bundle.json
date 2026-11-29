@@ -1,67 +1,67 @@
 {
-  "report_id": "RPT_20261120_182655",
+  "report_id": "RPT_20261128_231901",
   "status": "draft",
-  "snapshot_id": "SNAP_20261120_181045",
-  "created_at": "2026-11-20T18:26:55",
+  "snapshot_id": "SNAP_20261128_231901",
+  "created_at": "2026-11-28T23:19:01",
   "policy_version": "policy-v1.0.0",
   "allowed_channels_scope": [
     "ALL"
   ],
   "units": {
-    "item_count": 36108,
-    "known_case_count": 10206,
-    "known_customer_count": 61,
-    "unknown_event_time_items": 5,
-    "needs_review_items": 21980,
-    "priority_flagged_items": 305,
+    "item_count": 891,
+    "known_case_count": 297,
+    "known_customer_count": 35,
+    "unknown_event_time_items": 43,
+    "needs_review_items": 535,
+    "priority_flagged_items": 96,
     "reviewed_items": 0,
     "reviewed_coverage_pct": 0.0
   },
   "survey_nps": {
     "available": true,
-    "valid_responses": 11127,
-    "promoters": 5186,
-    "passives": 1852,
-    "detractors": 4089,
-    "nps_score": 9.86
+    "valid_responses": 276,
+    "promoters": 104,
+    "passives": 52,
+    "detractors": 120,
+    "nps_score": -5.8
   },
   "claims": [
     {
       "claim_id": "CLAIM_001",
       "claim_type": "observed_fact_and_customer_allegation",
-      "statement": "Chủ đề 'Chất lượng & Vận hành thiết bị' ghi nhận 17281 mục (47.86% tổng mục hợp lệ, 5542 vụ việc). Phân bố cảm xúc: {'neutral': 5938, 'positive': 6382, 'negative': 3301, 'mixed': 1660}.",
+      "statement": "Chủ đề 'Chất lượng & Vận hành thiết bị' ghi nhận 537 mục (60.27% tổng mục hợp lệ, 236 vụ việc). Phân bố cảm xúc: {'negative': 115, 'neutral': 179, 'positive': 190, 'mixed': 53}.",
       "evidence_links": [
         {
-          "record_id": "REC_CORR_00074",
-          "case_id": "CASE_CORR_00025",
+          "record_id": "REC_CORR_00005",
+          "case_id": "CASE_CORR_00003",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
           "theme_id": "product_quality",
           "sentiment": "negative",
-          "evidence_span": "ng tiết học bù đó đã ảnh hưởng đến những đồ án , và trễ deadli",
+          "evidence_span": "ánh về lô BALDOR-NEMA bị rung lắc khi chạy tải cao. Mong đội bảo hàn",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00078",
-          "case_id": "CASE_CORR_00026",
+          "record_id": "REC_CORR_00028",
+          "case_id": "CASE_CORR_00014",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
           "theme_id": "product_quality",
           "sentiment": "negative",
-          "evidence_span": "gờ môn này lại chán đến như vậy , không học được gì từ môn này",
+          "evidence_span": " ánh về lô ABB-ACS580 bị rung lắc khi chạy tải cao. Mong đội bảo hàn",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00024",
-          "case_id": "CASE_CORR_00008",
+          "record_id": "REC_CORR_00012",
+          "case_id": "CASE_CORR_00006",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
           "theme_id": "product_quality",
           "sentiment": "positive",
-          "evidence_span": "giảng dạy nhiệt tình , hướng dẫn chi tiết đến lúc sinh viên ",
+          "evidence_span": " dây chuyền đã hoạt động ổn định và hiệu quả hơn.",
           "priority_flag": false
         }
       ]
@@ -69,39 +69,39 @@
     {
       "claim_id": "CLAIM_002",
       "claim_type": "observed_fact_and_customer_allegation",
-      "statement": "Chủ đề 'Báo giá & Thanh toán' ghi nhận 8579 mục (23.76% tổng mục hợp lệ, 1867 vụ việc). Phân bố cảm xúc: {'positive': 3060, 'negative': 903, 'neutral': 4321, 'mixed': 295}.",
+      "statement": "Chủ đề 'Hỗ trợ kỹ thuật & Bảo hành' ghi nhận 530 mục (59.48% tổng mục hợp lệ, 235 vụ việc). Phân bố cảm xúc: {'neutral': 431, 'positive': 42, 'mixed': 16, 'negative': 41}.",
       "evidence_links": [
         {
-          "record_id": "REC_CORR_00027",
-          "case_id": "CASE_CORR_00009",
-          "channel": "email",
+          "record_id": "REC_SC_00003",
+          "case_id": "CASE_SC_00002",
+          "channel": "ticket",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "pricing_quotation",
+          "theme_id": "technical_support",
           "sentiment": "negative",
-          "evidence_span": "lại nhiều lần sẽ tạo cảm giác chán cho sinh viên .",
+          "evidence_span": "ớng dẫn cài đặt thông số kỹ thuật vẫn còn thiếu phần tiếng Việt, cần",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00503",
-          "case_id": "CASE_CORR_00168",
-          "channel": "email",
+          "record_id": "REC_SC_00013",
+          "case_id": "CASE_SC_00007",
+          "channel": "service_sheet",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "pricing_quotation",
+          "theme_id": "technical_support",
           "sentiment": "negative",
-          "evidence_span": "m bằng cách chủ yếu đánh giá cao phần thực hành , viết code , l",
+          "evidence_span": "ớng dẫn cài đặt thông số kỹ thuật còn thiếu phần tiếng Việt, gây khó",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00001",
-          "case_id": "CASE_CORR_00001",
+          "record_id": "REC_CORR_00118",
+          "case_id": "CASE_CORR_00059",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "pricing_quotation",
+          "theme_id": "technical_support",
           "sentiment": "positive",
-          "evidence_span": "slide giáo trình đầy đủ .",
+          "evidence_span": " phận kinh doanh để được hỗ trợ nhanh chóng, hoặc liên hệ qua emai",
           "priority_flag": false
         }
       ]
@@ -109,39 +109,39 @@
     {
       "claim_id": "CLAIM_003",
       "claim_type": "observed_fact_and_customer_allegation",
-      "statement": "Chủ đề 'Thái độ & Quy trình CSKH' ghi nhận 5843 mục (16.18% tổng mục hợp lệ, 3058 vụ việc). Phân bố cảm xúc: {'positive': 4016, 'negative': 635, 'neutral': 936, 'mixed': 256}.",
+      "statement": "Chủ đề 'Tiến độ giao hàng & Cung ứng' ghi nhận 392 mục (44.0% tổng mục hợp lệ, 200 vụ việc). Phân bố cảm xúc: {'neutral': 200, 'negative': 127, 'positive': 64, 'mixed': 1}.",
       "evidence_links": [
         {
-          "record_id": "REC_CORR_00078",
-          "case_id": "CASE_CORR_00026",
+          "record_id": "REC_CORR_00010",
+          "case_id": "CASE_CORR_00005",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "customer_service",
+          "theme_id": "delivery_leadtime",
           "sentiment": "negative",
-          "evidence_span": " từ 30 - 45 phút , không nhiệt tình .",
+          "evidence_span": " DODGE-MAXUM-XTR bao giờ xuất kho vậy em? Gọi hotline không thấy ai ",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00483",
-          "case_id": "CASE_CORR_00161",
+          "record_id": "REC_CORR_00041",
+          "case_id": "CASE_CORR_00021",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "customer_service",
+          "theme_id": "delivery_leadtime",
           "sentiment": "negative",
-          "evidence_span": " chưa tạo được không khí vui vẻ trong lớp học .",
+          "evidence_span": " DODGE-MAXUM-XTR bao giờ xuất kho vậy em? Gọi hotline không thấy ai ",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00002",
-          "case_id": "CASE_CORR_00001",
+          "record_id": "REC_CORR_00016",
+          "case_id": "CASE_CORR_00008",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "customer_service",
+          "theme_id": "delivery_leadtime",
           "sentiment": "positive",
-          "evidence_span": "nhiệt tình giảng dạy , gần gũi với sinh viên ",
+          "evidence_span": "anual của ABB-M2BAX. Đội giao nhận phối hợp rất tốt tại cổng nhà máy ",
           "priority_flag": false
         }
       ]
@@ -149,39 +149,39 @@
     {
       "claim_id": "CLAIM_004",
       "claim_type": "observed_fact_and_customer_allegation",
-      "statement": "Chủ đề 'Hỗ trợ kỹ thuật & Bảo hành' ghi nhận 3383 mục (9.37% tổng mục hợp lệ, 2058 vụ việc). Phân bố cảm xúc: {'neutral': 2308, 'positive': 486, 'negative': 462, 'mixed': 127}.",
+      "statement": "Chủ đề 'Thái độ & Quy trình CSKH' ghi nhận 319 mục (35.8% tổng mục hợp lệ, 160 vụ việc). Phân bố cảm xúc: {'negative': 83, 'positive': 83, 'neutral': 128, 'mixed': 25}.",
       "evidence_links": [
         {
-          "record_id": "REC_CORR_00458",
-          "case_id": "CASE_CORR_00153",
+          "record_id": "REC_CORR_00004",
+          "case_id": "CASE_CORR_00002",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "technical_support",
+          "theme_id": "customer_service",
           "sentiment": "negative",
-          "evidence_span": "nhiều kit de2 bị lỗi cần sửa chữa hoặc thay mới .",
+          "evidence_span": "àng. Tuy nhiên thời gian phản hồi email hơi lâu.\nTrân trọng,\n[REDACT",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00551",
-          "case_id": "CASE_CORR_00184",
+          "record_id": "REC_CORR_00010",
+          "case_id": "CASE_CORR_00005",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "technical_support",
+          "theme_id": "customer_service",
           "sentiment": "negative",
-          "evidence_span": " Bộ phận CSKH SongNhat,\n\ncập nhật điểm thi giữa kỳ chậm , nên sinh v",
+          "evidence_span": "giờ xuất kho vậy em? Gọi hotline không thấy ai nghe máy.",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00209",
-          "case_id": "CASE_CORR_00070",
+          "record_id": "REC_CORR_00008",
+          "case_id": "CASE_CORR_00004",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "technical_support",
+          "theme_id": "customer_service",
           "sentiment": "positive",
-          "evidence_span": "CSKH SongNhat,\n\nmáy tính cập nhật nhanh hơn .\n\nTrân trọng,\n[REDACTED",
+          "evidence_span": "ật tình trạng nhanh hơn, hotline hiện tại có thể đang bận.",
           "priority_flag": false
         }
       ]
@@ -189,39 +189,39 @@
     {
       "claim_id": "CLAIM_005",
       "claim_type": "observed_fact_and_customer_allegation",
-      "statement": "Chủ đề 'Tiến độ giao hàng & Cung ứng' ghi nhận 1189 mục (3.29% tổng mục hợp lệ, 521 vụ việc). Phân bố cảm xúc: {'negative': 659, 'neutral': 211, 'mixed': 214, 'positive': 105}.",
+      "statement": "Chủ đề 'Báo giá & Thanh toán' ghi nhận 312 mục (35.02% tổng mục hợp lệ, 157 vụ việc). Phân bố cảm xúc: {'neutral': 119, 'positive': 135, 'negative': 45, 'mixed': 13}.",
       "evidence_links": [
         {
-          "record_id": "REC_CORR_00074",
-          "case_id": "CASE_CORR_00025",
+          "record_id": "REC_CORR_00145",
+          "case_id": "CASE_CORR_00073",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "delivery_leadtime",
+          "theme_id": "pricing_quotation",
           "sentiment": "negative",
-          "evidence_span": "ởng đến những đồ án , và trễ deadline .\n\nTrân trọng,\n[REDACTED_",
+          "evidence_span": "N-0145] Em xin lỗi về sự gián đoạn này, nhưng hotline hiện đang",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_00260",
-          "case_id": "CASE_CORR_00087",
+          "record_id": "REC_CORR_00272",
+          "case_id": "CASE_CORR_00136",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "delivery_leadtime",
+          "theme_id": "pricing_quotation",
           "sentiment": "negative",
-          "evidence_span": " CSKH SongNhat,\n\nthầy đi trễ .\n\nTrân trọng,\n[REDACTED_NAME]\nSĐT",
+          "evidence_span": "N-0272] Em xin lỗi về sự gián đoạn này, có thể nhân viên đang b",
           "priority_flag": false
         },
         {
-          "record_id": "REC_CORR_02554",
-          "case_id": "CASE_CORR_00852",
+          "record_id": "REC_CORR_00004",
+          "case_id": "CASE_CORR_00002",
           "channel": "email",
           "author_role": "customer",
           "attribution_type": "customer_report",
-          "theme_id": "delivery_leadtime",
+          "theme_id": "pricing_quotation",
           "sentiment": "positive",
-          "evidence_span": " , giờ học đúng không đi trễ về sớm .",
+          "evidence_span": "doanh SongNhat,\nBảng báo giá DODGE-MAXUM-XTR rất rõ ràng, chi t",
           "priority_flag": false
         }
       ]
@@ -229,39 +229,39 @@
   ],
   "priority_watchlist_samples": [
     {
-      "record_id": "REC_CORR_01477",
-      "case_id": "CASE_CORR_00493",
-      "channel": "email",
+      "record_id": "REC_SC_00008",
+      "case_id": "CASE_SC_00004",
+      "channel": "service_sheet",
       "attribution_type": "customer_report",
-      "evidence_span": "H SongNhat,\n\ngiảng viên thường xuyên đi trễ , việc giảng dạnh "
+      "evidence_span": " nhiệt độ tăng cao và có mùi khét nhẹ từ hộp đấu dây, thuộc phạm vi "
     },
     {
-      "record_id": "REC_CORR_02985",
-      "case_id": "CASE_CORR_00995",
-      "channel": "email",
+      "record_id": "REC_SC_00009",
+      "case_id": "CASE_SC_00005",
+      "channel": "ticket",
       "attribution_type": "customer_report",
-      "evidence_span": "giảng viên quá nhiệt tình ."
+      "evidence_span": "hát ra tiếng nổ nhẹ cùng mùi khét từ hộp đấu dây."
     },
     {
-      "record_id": "REC_CORR_03224",
-      "case_id": "CASE_CORR_01075",
-      "channel": "email",
+      "record_id": "REC_SC_00011",
+      "case_id": "CASE_SC_00006",
+      "channel": "service_sheet",
       "attribution_type": "customer_report",
-      "evidence_span": "tình , hiểu sinh viên , thương sinh viên ."
+      "evidence_span": " ca chiều #11, gặp sự cố rò rỉ dầu ở phớt trục, buộc phải dừng dâ"
     },
     {
-      "record_id": "REC_CORR_05414",
-      "case_id": "CASE_CORR_01805",
-      "channel": "email",
+      "record_id": "REC_SC_00014",
+      "case_id": "CASE_SC_00007",
+      "channel": "ticket",
       "attribution_type": "customer_report",
-      "evidence_span": " quá nhiệt tình nên lớp thường hay ra muộn ."
+      "evidence_span": "Đơn vị Bảo trì A, ca chiều #14, đã bá"
     },
     {
-      "record_id": "REC_CORR_07538",
-      "case_id": "CASE_CORR_02513",
-      "channel": "email",
+      "record_id": "REC_SC_00017",
+      "case_id": "CASE_SC_00009",
+      "channel": "portal",
       "attribution_type": "customer_report",
-      "evidence_span": "thầy quá nhiệt tình , nội dung giảng dạy mới lạ ."
+      "evidence_span": "p do thiết bị ABB-ACH580 rò rỉ dầu ở phớt trục; kiểm tra ngay lập"
     }
   ],
   "hypotheses": [
@@ -271,5 +271,5 @@
       "statement": "Tỷ lệ phản ánh tiêu cực ở nhóm chất lượng thiết bị và hỗ trợ kỹ thuật có thể liên quan đến quy trình kiểm tra sau bảo trì; cần đối soát hồ sơ kỹ thuật nội bộ."
     }
   ],
-  "llm_narrative_summary": "Tóm tắt: Có 36.108 bài viết, top themes là \"Chất lượng & Vận hành thiết bị\" với 17.281 bài, \"Báo giá & Thanh toán\" với 8.579 bài, \"Thái độ & Quy trình CSKH\" với 5.843 bài. NPS là 9.86."
+  "llm_narrative_summary": null
 }

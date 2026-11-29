@@ -1,0 +1,2 @@
+record_id,case_id,customer_id,channel,event_time,author_role,text,product_id
+REC_STALE_00001,CASE_STALE_00001,CUST_SN_001,portal,2026-11-18T10:00:00,customer,Báo cáo bảo trì định kỳ ABB-M3BP tại Hải Phòng.,ABB-M3BP

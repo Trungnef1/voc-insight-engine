@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SongNhat VoC Insight Engine - 5-Layer Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      background: #0b1120;
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+    header .meta { font-size: 13px; color: var(--muted); }
+    .container { max-width: 1360px; margin: 0 auto; padding: 20px 28px 48px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 4px; }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 18px; margin-bottom: 18px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 15px; color: #f8fafc; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; background: var(--panel-alt); }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .b-ok { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-warn { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .b-err { background: rgba(239,68,68,0.18); color: #fca5a5; }
+    .b-info { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+    .bar-row { margin-bottom: 12px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .bar-track { height: 14px; background: #0f172a; border-radius: 4px; overflow: hidden; display: flex; }
+    .seg-pos { background: var(--green); }
+    .seg-neu { background: #64748b; }
+    .seg-mix { background: var(--yellow); }
+    .seg-neg { background: var(--red); }
+    .seg-acc { background: var(--accent); }
+    .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 12px; flex-wrap: wrap; }
+    .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: middle; }
+    .lg-pos::before { background: var(--green); }
+    .lg-neu::before { background: #64748b; }
+    .lg-mix::before { background: var(--yellow); }
+    .lg-neg::before { background: var(--red); }
+    .claim-box {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .evidence { font-size: 12px; color: var(--muted); margin: 6px 0 0 12px; padding-left: 10px; border-left: 2px solid var(--accent); }
+    .btn-refresh {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 5px;
+      padding: 6px 12px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>SongNhat VoC Insight Engine - 5-Layer Live Dashboard (Rust Localhost)</h1>
+      <div class="meta" id="header-meta">Dang tai du lieu tu 5_layer_core...</div>
+    </div>
+    <button class="btn-refresh" onclick="loadAll()">Reload Data</button>
+  </header>
+
+  <div class="container">
+    <div class="kpi-grid" id="kpi-grid"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab(event, 'tab-overview')">Overview & Charts (Layer 3)</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab-l1')">Layer 1: Intake & Quarantine</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab-l2')">Layer 2: NLP & AT Metrics</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab-l4')">Layer 4: Executive Report</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab-l5')">Layer 5: Governance Registry</button>
+    </div>
+
+    <section id="tab-overview" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Theme Distribution & Sentiment Breakdown (Layer 3)</h2>
+          <div class="legend">
+            <span class="lg-pos">Positive</span>
+            <span class="lg-neu">Neutral</span>
+            <span class="lg-mix">Mixed</span>
+            <span class="lg-neg">Negative</span>
+          </div>
+          <div id="theme-bars"></div>
+        </div>
+        <div class="card">
+          <h2>Channel Mix & Survey NPS Breakdown</h2>
+          <div id="channel-bars"></div>
+          <h2 style="margin-top:20px;">Survey NPS (ANL 07 - Rating 0..10)</h2>
+          <div id="nps-bars"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-l1" class="tab-panel">
+      <div class="card">
+        <h2>Batch Reconciliation (DAT 01 - DAT 08)</h2>
+        <div id="l1-meta" style="margin-bottom:12px;font-size:13px;color:var(--muted);"></div>
+        <table id="l1-table"></table>
+      </div>
+      <div class="card">
+        <h2>Quarantine Queue (quarantine_queue/*.csv)</h2>
+        <table id="quarantine-table"></table>
+      </div>
+    </section>
+
+    <section id="tab-l2" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <h2>AT 01 - Theme Macro F1 (Target >= 0.85)</h2>
+          <div id="at01-bars"></div>
+        </div>
+        <div class="card">
+          <h2>AT 02 & AT 03 - Sentiment & Safety Recall</h2>
+          <div id="at02-bars"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Human Review Candidates (Top 30 from review_candidates.csv)</h2>
+        <table id="review-table"></table>
+      </div>
+    </section>
+
+    <section id="tab-l4" class="tab-panel">
+      <div class="card">
+        <h2>Grounded Claims & Evidence Citations (INS 01 - INS 04, AT 05)</h2>
+        <div id="l4-claims"></div>
+      </div>
+      <div class="card">
+        <h2>Priority Watchlist (Safety Incidents - ANL 05)</h2>
+        <div id="l4-watchlist"></div>
+      </div>
+    </section>
+
+    <section id="tab-l5" class="tab-panel">
+      <div class="card">
+        <h2>Report Governance Registry (INS 05 - INS 08, DAT 08)</h2>
+        <table id="l5-table"></table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function openTab(evt, tabId) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      evt.target.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    async function fetchJson(url) {
+      const r = await fetch(url);
+      return await r.json();
+    }
+
+    async function loadAll() {
+      const [l1, quar, l2, rev, l3, l4, l5] = await Promise.all([
+        fetchJson('/api/layer1'),
+        fetchJson('/api/quarantine'),
+        fetchJson('/api/layer2'),
+        fetchJson('/api/review'),
+        fetchJson('/api/layer3'),
+        fetchJson('/api/layer4'),
+        fetchJson('/api/layer5'),
+      ]);
+
+      const u = l3.units || {};
+      const nps = l3.survey_nps || {};
+      document.getElementById('header-meta').textContent =
+        `Batch: ${l1.batch_id || '-'} | Snapshot: ${l3.snapshot_id || '-'} | Report: ${l4.report_id || '-'} (${l4.status || '-'})`;
+
+      document.getElementById('kpi-grid').innerHTML = [
+        { label: 'Accepted Items', value: u.item_count ?? '-', sub: `Cases: ${u.known_case_count ?? '-'} | Customers: ${u.known_customer_count ?? '-'}` },
+        { label: 'Survey NPS', value: nps.nps_score ?? '-', sub: `Valid ratings: ${nps.valid_responses ?? 0}` },
+        { label: 'Safety Priority Alerts', value: u.priority_flagged_items ?? '-', sub: `AT 03 Recall: ${l2.evaluation ? (l2.evaluation.at03_safety_recall * 100).toFixed(1) + '%' : '-'}` },
+        { label: 'Needs Human Review', value: u.needs_review_items ?? '-', sub: `Reviewed: ${u.reviewed_coverage_pct ?? 0}%` },
+        { label: 'Quarantined Rows', value: quar.length, sub: `Tombstones: ${l1.deletion_tombstones_processed ?? 0}` },
+        { label: 'Unknown Event Dates', value: u.unknown_event_time_items ?? '-', sub: 'Excluded from period trend (DAT 07)' },
+      ].map(k => `<div class="kpi"><div class="label">${k.label}</div><div class="value">${esc(k.value)}</div><div class="sub">${esc(k.sub)}</div></div>`).join('');
+
+      // Layer 3: Theme stacked bars
+      const themes = l3.theme_metrics || [];
+      const maxTheme = Math.max(...themes.map(t => t.item_count), 1);
+      document.getElementById('theme-bars').innerHTML = themes.map(t => {
+        const sb = t.sentiment_breakdown || {};
+        const tot = Math.max(t.item_count, 1);
+        const w = (t.item_count / maxTheme) * 100;
+        const pPos = ((sb.positive || 0) / tot) * w;
+        const pNeu = ((sb.neutral || 0) / tot) * w;
+        const pMix = ((sb.mixed || 0) / tot) * w;
+        const pNeg = ((sb.negative || 0) / tot) * w;
+        return `<div class="bar-row">
+          <div class="bar-head"><span>${esc(t.theme_label)} (${esc(t.theme_id)})</span><span>${t.item_count} items (${t.item_share_pct}%)</span></div>
+          <div class="bar-track">
+            <div class="seg-pos" style="width:${pPos}%"></div>
+            <div class="seg-neu" style="width:${pNeu}%"></div>
+            <div class="seg-mix" style="width:${pMix}%"></div>
+            <div class="seg-neg" style="width:${pNeg}%"></div>
+          </div>
+        </div>`;
+      }).join('');
+
+      // Channel bars
+      const ch = l3.channel_counts || {};
+      const maxCh = Math.max(...Object.values(ch), 1);
+      document.getElementById('channel-bars').innerHTML = Object.entries(ch).map(([k, v]) => `
+        <div class="bar-row">
+          <div class="bar-head"><span>${esc(k)}</span><span>${v}</span></div>
+          <div class="bar-track"><div class="seg-acc" style="width:${(v / maxCh) * 100}%"></div></div>
+        </div>
+      `).join('');
+
+      // NPS bars
+      const npsTot = Math.max(nps.valid_responses || 1, 1);
+      document.getElementById('nps-bars').innerHTML = [
+        { label: 'Promoters (9-10)', val: nps.promoters || 0, cls: 'seg-pos' },
+        { label: 'Passives (7-8)', val: nps.passives || 0, cls: 'seg-mix' },
+        { label: 'Detractors (0-6)', val: nps.detractors || 0, cls: 'seg-neg' },
+      ].map(x => `
+        <div class="bar-row">
+          <div class="bar-head"><span>${x.label}</span><span>${x.val} (${((x.val / npsTot) * 100).toFixed(1)}%)</span></div>
+          <div class="bar-track"><div class="${x.cls}" style="width:${(x.val / npsTot) * 100}%"></div></div>
+        </div>
+      `).join('');
+
+      // Layer 1 table
+      document.getElementById('l1-meta').innerHTML =
+        `Version: <b>${esc(l1.source_version)}</b> | Mode: <b>${esc(l1.load_mode)}</b> | Stale: <b>${l1.is_stale}</b> | Pilot Limit Exceeded: <b>${l1.pilot_daily_limit_exceeded}</b> | Survey Coverage: <b>${l1.survey_coverage_available}</b>`;
+      document.getElementById('l1-table').innerHTML =
+        `<tr><th>Source File</th><th>Expected</th><th>Received</th><th>Accepted</th><th>Quarantined</th><th>Priority</th><th>Status</th></tr>` +
+        (l1.reconciliation || []).map(r => `<tr>
+          <td>${esc(r.source_file)}</td><td>${r.rows_expected}</td><td>${r.rows_received}</td>
+          <td>${r.rows_accepted}</td><td>${r.rows_quarantined}</td><td>${r.priority_flagged_count}</td>
+          <td><span class="badge ${r.status === 'VERIFIED' ? 'b-ok' : 'b-err'}">${esc(r.status)}</span></td>
+        </tr>`).join('');
+
+      document.getElementById('quarantine-table').innerHTML =
+        `<tr><th>File</th><th>Record ID</th><th>Quarantine Reason</th></tr>` +
+        quar.map(q => `<tr><td>${esc(q._source_file)}</td><td>${esc(q.record_id)}</td><td><span class="badge b-err">${esc(q.quarantine_reason)}</span></td></tr>`).join('');
+
+      // Layer 2 AT metrics
+      const ev = l2.evaluation || {};
+      const perTheme = ev.at01_per_theme_f1 || {};
+      document.getElementById('at01-bars').innerHTML =
+        `<div style="margin-bottom:12px;font-size:13px;">Macro F1: <b>${ev.at01_theme_macro_f1 ?? '-'}</b> | Model: <code>${esc(l2.model_version)}</code></div>` +
+        Object.entries(perTheme).map(([k, v]) => `
+          <div class="bar-row">
+            <div class="bar-head"><span>${esc(k)}</span><span>${v}</span></div>
+            <div class="bar-track"><div class="${v >= 0.75 ? 'seg-pos' : 'seg-mix'}" style="width:${v * 100}%"></div></div>
+          </div>
+        `).join('');
+
+      const perSent = ev.at02_per_sentiment_f1 || {};
+      document.getElementById('at02-bars').innerHTML =
+        `<div style="margin-bottom:12px;font-size:13px;">AT 02 Macro F1: <b>${ev.at02_sentiment_macro_f1 ?? '-'}</b> | AT 03 Safety Recall: <b>${ev.at03_safety_recall ?? '-'}</b> (${ev.at03_safety_flagged ?? 0}/${ev.at03_safety_total ?? 0})</div>` +
+        Object.entries(perSent).map(([k, v]) => `
+          <div class="bar-row">
+            <div class="bar-head"><span>${esc(k)}</span><span>${v}</span></div>
+            <div class="bar-track"><div class="${v >= 0.7 ? 'seg-pos' : 'seg-neg'}" style="width:${v * 100}%"></div></div>
+          </div>
+        `).join('');
+
+      document.getElementById('review-table').innerHTML =
+        `<tr><th>Record ID</th><th>Channel</th><th>Priority</th><th>Reason</th><th>Themes</th><th>Preview</th></tr>` +
+        rev.slice(0, 30).map(r => `<tr>
+          <td>${esc(r.record_id)}</td><td>${esc(r.channel)}</td>
+          <td><span class="badge ${r.priority_flag === 'True' ? 'b-err' : 'b-info'}">${esc(r.priority_flag)}</span></td>
+          <td>${esc(r.uncertainty_reason || '-')}</td><td>${esc(r.themes)}</td><td>${esc(r.text_preview)}</td>
+        </tr>`).join('');
+
+      // Layer 4 Claims & Watchlist
+      document.getElementById('l4-claims').innerHTML = (l4.claims || []).map(c => `
+        <div class="claim-box">
+          <div><span class="badge b-info">${esc(c.claim_id)}</span> <b>${esc(c.statement)}</b></div>
+          ${(c.evidence_links || []).map(e => `
+            <div class="evidence">[${esc(e.record_id)} | ${esc(e.channel)} | ${esc(e.sentiment)}] "${esc(e.evidence_span)}"</div>
+          `).join('')}
+        </div>
+      `).join('');
+
+      document.getElementById('l4-watchlist').innerHTML = (l4.priority_watchlist || []).map(w => `
+        <div class="claim-box">
+          <span class="badge b-err">${esc(w.record_id)}</span>
+          <span class="badge b-warn">${esc(w.channel)}</span>
+          <span>"${esc(w.evidence_span)}"</span>
+        </div>
+      `).join('') || '<div class="meta">No priority watchlist entries.</div>';
+
+      // Layer 5 Registry
+      const reports = Object.values(l5.reports || {});
+      document.getElementById('l5-table').innerHTML =
+        `<tr><th>Report ID</th><th>Snapshot ID</th><th>Status</th><th>Owner</th><th>Updated At</th><th>History Steps</th></tr>` +
+        reports.map(r => `<tr>
+          <td><b>${esc(r.report_id)}</b></td><td>${esc(r.snapshot_id)}</td>
+          <td><span class="badge ${r.status === 'approved' ? 'b-ok' : 'b-warn'}">${esc(r.status)}</span></td>
+          <td>${esc(r.named_owner || '-')}</td><td>${esc(r.updated_at)}</td><td>${(r.history || []).length}</td>
+        </tr>`).join('');
+    }
+
+    loadAll();
+  </script>
+</body>
+</html>

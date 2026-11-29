@@ -1,0 +1,56 @@
+{
+  "batch_id": "BATCH_20261126_B2B_GEN",
+  "source_version": "v1.2.0-b2b-generator",
+  "load_mode": "snapshot",
+  "cutoff_time": "2026-11-26T17:00:00",
+  "extraction_time": "2026-11-26T17:00:00",
+  "import_time": "2026-11-28T16:55:28",
+  "is_stale": false,
+  "pilot_daily_limit": 1000,
+  "pilot_daily_limit_exceeded": false,
+  "missing_feeds": [],
+  "survey_coverage_available": true,
+  "deletion_tombstones_processed": 2,
+  "invalidation_events_emitted": 2,
+  "reconciliation": [
+    {
+      "source_file": "service_case_feedback.csv",
+      "rows_expected": 300,
+      "rows_received": 300,
+      "rows_accepted": 294,
+      "rows_quarantined": 6,
+      "rows_unanalyzed": 6,
+      "unknown_event_time_count": 16,
+      "unknown_customer_count": 20,
+      "stale_count": 0,
+      "priority_flagged_count": 68,
+      "status": "VERIFIED"
+    },
+    {
+      "source_file": "curated_correspondence.csv",
+      "rows_expected": 300,
+      "rows_received": 300,
+      "rows_accepted": 299,
+      "rows_quarantined": 1,
+      "rows_unanalyzed": 0,
+      "unknown_event_time_count": 13,
+      "unknown_customer_count": 17,
+      "stale_count": 0,
+      "priority_flagged_count": 0,
+      "status": "VERIFIED"
+    },
+    {
+      "source_file": "survey_responses.csv",
+      "rows_expected": 300,
+      "rows_received": 300,
+      "rows_accepted": 298,
+      "rows_quarantined": 2,
+      "rows_unanalyzed": 2,
+      "unknown_event_time_count": 14,
+      "unknown_customer_count": 18,
+      "stale_count": 0,
+      "priority_flagged_count": 29,
+      "status": "VERIFIED"
+    }
+  ]
+}

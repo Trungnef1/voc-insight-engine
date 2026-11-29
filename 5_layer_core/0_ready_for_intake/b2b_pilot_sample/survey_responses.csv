@@ -1,0 +1,7 @@
+record_id,customer_id,channel,event_time,rating,text
+REC_SRV_001,CUST_SN_01,survey,2026-11-24T17:00:00,9.0,"Kỹ thuật viên xử lý sự cố tại hiện trường chuyên nghiệp, giải thích rõ nguyên nhân vận hành."
+REC_SRV_002,CUST_SN_02,survey,2026-11-25T10:20:00,6.0,"Chất lượng bơm công nghiệp ổn định nhưng tài liệu hướng dẫn bảo trì tiếng Việt chưa đầy đủ."
+REC_SRV_003,CUST_SN_03,survey,2026-11-25T15:45:00,4.0,"Giao hàng linh kiện thay thế trễ hơn cam kết ban đầu, ảnh hưởng kế hoạch bảo trì định kỳ của xưởng."
+REC_SRV_004,CUST_SN_05,survey,2026-11-26T09:00:00,8.0,"Báo giá minh bạch, dễ đối chiếu nhưng tốc độ phản hồi qua email cần cải thiện nhanh hơn."
+REC_SRV_005,CUST_SN_07,survey,2026-11-26T11:30:00,10.0,"Rất hài lòng với tiến độ hỗ trợ bảo hành và thái độ phối hợp của đội dịch vụ SongNhat."
+REC_SRV_006,unknown,survey,2026-11-26T14:00:00,,"Chưa có nhận xét thêm, chỉ phản ánh quy trình xuất hóa đơn còn hơi chậm."

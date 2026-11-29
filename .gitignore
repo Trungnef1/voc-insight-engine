@@ -17,3 +17,8 @@ Mermaid_SKILL
 
 # Jira draft/description notes
 jira_*
+
+
+__local
+target/
+

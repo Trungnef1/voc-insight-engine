@@ -1,0 +1,6 @@
+[package]
+name = "songnhat_voc_dashboard"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]

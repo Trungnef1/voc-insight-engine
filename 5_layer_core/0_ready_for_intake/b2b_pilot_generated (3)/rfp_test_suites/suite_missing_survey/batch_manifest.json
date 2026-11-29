@@ -1,0 +1,18 @@
+{
+  "batch_id": "BATCH_20261126_MISSING_SURVEY",
+  "source_version": "v1.2.0-b2b-generator",
+  "source_system": "songnhat_b2b_synthetic",
+  "load_mode": "snapshot",
+  "cutoff_time": "2026-11-26T17:00:00",
+  "extraction_time": "2026-11-26T17:00:00",
+  "expected_rows": {
+    "service_case_feedback.csv": 1,
+    "survey_responses.csv": 10,
+    "total": 11
+  },
+  "deletion_tombstones": [],
+  "files": [
+    "service_case_feedback.csv",
+    "survey_responses.csv"
+  ]
+}

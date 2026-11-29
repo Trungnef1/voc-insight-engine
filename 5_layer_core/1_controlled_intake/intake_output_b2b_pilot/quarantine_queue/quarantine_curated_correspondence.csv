@@ -1,0 +1,2 @@
+record_id,case_id,customer_id,channel,event_time,author_role,text,subject,quarantine_reason
+REC_CORR_00231,CASE_CORR_00116,CUST_SN_003,email,2026-11-27T06:12:00,customer,"Cảm ơn đội ngũ Service SongNhat đã hỗ trợ cân chỉnh đồng tâm trục ABB-M3BP hiệu quả hôm nay tại Long An, giúp dây chuyền vận hành ổn định.",Cảm ơn hỗ trợ kỹ thuật ABB-M3BP,Duplicate content SHA-256 of REC_CORR_00224 (DAT 05)

@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 MAX_ANALYZABLE_CHARS = 8000
+MAX_PASS_INPUT_TOKENS = 4000
+MAX_DAILY_BATCH_ITEMS = 1000
 QUOTE_STRIP_RULE_VERSION = "quote-strip-v1.0.0"
 REDACTION_VERSION = "pii-redact-v1.0.0"
 PRIORITY_RULE_VERSION = "priority-scan-v1.0.0"
@@ -125,6 +127,15 @@ def compute_sha256(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def estimate_tokens(text: str) -> int:
+    """Estimate token count conservatively for Vietnamese/English mixed text."""
+    if not text:
+        return 0
+    word_count = len(re.findall(r"\S+", text))
+    char_est = (len(text) + 3) // 4
+    return max(word_count, char_est)
+
+
 def resolve_audience(author_role: str) -> str:
     if author_role == "staff_note":
         return "internal_staff"
@@ -152,6 +163,8 @@ class BatchReconciliation:
 class ControlledIntakeEngine:
     output_dir: Path
     max_chars: int = MAX_ANALYZABLE_CHARS
+    max_pass_tokens: int = MAX_PASS_INPUT_TOKENS
+    max_daily_items: int = MAX_DAILY_BATCH_ITEMS
     state: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -168,10 +181,12 @@ class ControlledIntakeEngine:
         if self.state_path.exists():
             with self.state_path.open("r", encoding="utf-8") as f:
                 self.state = json.load(f)
+            self.state.setdefault("groups", {})
         else:
             self.state = {
                 "records": {},
                 "content_hashes": {},
+                "groups": {},
                 "batches": [],
             }
 
@@ -326,13 +341,27 @@ class ControlledIntakeEngine:
                                 rec.rows_unanalyzed += 1
                                 continue
 
-                    # Step 2: Idempotency & Duplicate check (DAT 02, DAT 05)
+                    # Step 2: Idempotency, Late-file & Duplicate check (DAT 02, DAT 05)
                     content_hash = compute_sha256(raw_text)
                     prev_rec = self.state["records"].get(record_id)
                     if prev_rec:
                         if prev_rec.get("status") == "DELETED":
                             quarantined_rows.append(
                                 {**row, "quarantine_reason": "Record previously deleted via tombstone (DAT 02)"}
+                            )
+                            rec.rows_quarantined += 1
+                            rec.rows_unanalyzed += 1
+                            continue
+                        prev_ext_dt = parse_iso_datetime(prev_rec.get("extraction_time", ""))
+                        if extraction_dt and prev_ext_dt and extraction_dt < prev_ext_dt:
+                            quarantined_rows.append(
+                                {
+                                    **row,
+                                    "quarantine_reason": (
+                                        f"Late file ({extraction_time_str}) cannot overwrite newer version "
+                                        f"({prev_rec.get('extraction_time')}) (DAT 02)"
+                                    ),
+                                }
                             )
                             rec.rows_quarantined += 1
                             rec.rows_unanalyzed += 1
@@ -371,7 +400,7 @@ class ControlledIntakeEngine:
                     if subject.lower().startswith("fwd:"):
                         review_flag = "POTENTIAL_FORWARD_OR_REPEAT"
 
-                    # Step 4: Quoted history rule & 8,000 char limit (DAT 03)
+                    # Step 4: Quoted history rule, 8,000 char & 4,000 token limit (DAT 03)
                     analyzable_text, excluded_text, exclusion_reason = strip_quoted_history(raw_text)
                     if not analyzable_text.strip():
                         quarantined_rows.append(
@@ -381,11 +410,23 @@ class ControlledIntakeEngine:
                         rec.rows_unanalyzed += 1
                         continue
 
-                    if len(analyzable_text) > self.max_chars:
+                    est_tokens = estimate_tokens(analyzable_text)
+                    if len(analyzable_text) > self.max_chars or est_tokens > self.max_pass_tokens:
+                        priority_flag, priority_keywords = scan_priority(analyzable_text)
+                        if priority_flag:
+                            rec.priority_flagged_count += 1
+                        reason = (
+                            f"Exceeds {self.max_chars} Unicode chars ({len(analyzable_text)})"
+                            if len(analyzable_text) > self.max_chars
+                            else f"Exceeds {self.max_pass_tokens} pass tokens ({est_tokens})"
+                        )
                         quarantined_rows.append(
                             {
                                 **row,
-                                "quarantine_reason": f"Exceeds {self.max_chars} Unicode chars ({len(analyzable_text)}) - no silent truncation (DAT 03)",
+                                "priority_flag": priority_flag,
+                                "priority_keywords": "|".join(priority_keywords),
+                                "model_analysis_held": True,
+                                "quarantine_reason": f"{reason} - model held, priority scan retained (DAT 03)",
                             }
                         )
                         rec.rows_quarantined += 1
@@ -407,11 +448,28 @@ class ControlledIntakeEngine:
                         rec.priority_flagged_count += 1
 
                     record_version = (prev_rec.get("record_version", 0) + 1) if prev_rec else 1
+                    case_id_val = (row.get("case_id") or "").strip() or "unknown"
+                    group_id = case_id_val if case_id_val.lower() != "unknown" else f"GRP_{record_id}"
+                    grouping_method = "forward_review_candidate" if review_flag else "supplied_case_key"
+                    group_entry = self.state["groups"].setdefault(
+                        group_id,
+                        {
+                            "group_id": group_id,
+                            "method": grouping_method,
+                            "reversible": True,
+                            "members": [],
+                        },
+                    )
+                    if record_id not in group_entry["members"]:
+                        group_entry["members"].append(record_id)
+
                     self.state["records"][record_id] = {
                         "record_version": record_version,
                         "source_version": source_version,
+                        "extraction_time": extraction_time_str,
                         "content_hash": content_hash,
-                        "case_id": row.get("case_id", "unknown"),
+                        "case_id": case_id_val,
+                        "group_id": group_id,
                         "status": "ACTIVE",
                     }
                     self.state["content_hashes"][content_hash] = record_id
@@ -432,12 +490,18 @@ class ControlledIntakeEngine:
                     normalized_row = {
                         **row,
                         "customer_id": customer_id,
+                        "source_system": (row.get("source_system") or "").strip()
+                        or manifest.get("source_system", filename),
+                        "site": (row.get("site") or "").strip() or "unknown",
                         "event_time": event_time_raw,
                         "author_role": author_role,
                         "audience": resolve_audience(author_role),
                         "batch_id": batch_id,
                         "source_version": source_version,
                         "record_version": record_version,
+                        "group_id": group_id,
+                        "grouping_method": grouping_method,
+                        "grouping_reversible": True,
                         "extraction_time": extraction_time_str,
                         "import_time": import_time_str,
                         "passage_anchor": f"{filename}:row:{row_idx}",
@@ -474,8 +538,11 @@ class ControlledIntakeEngine:
             # Write quarantine queue
             quar_path = self.quarantine_dir / f"quarantine_{filename}"
             if quarantined_rows:
+                quar_fields = list(
+                    dict.fromkeys(k for q_row in quarantined_rows for k in q_row.keys())
+                )
                 with quar_path.open("w", encoding="utf-8", newline="") as f:
-                    writer = csv.DictWriter(f, fieldnames=list(quarantined_rows[0].keys()))
+                    writer = csv.DictWriter(f, fieldnames=quar_fields, restval="")
                     writer.writeheader()
                     writer.writerows(quarantined_rows)
 
@@ -522,6 +589,7 @@ class ControlledIntakeEngine:
                 for ev in invalidation_events:
                     f.write(json.dumps(ev, ensure_ascii=False) + "\n")
 
+        total_received = sum(r.rows_received for r in reconciliations)
         coverage_report = {
             "batch_id": batch_id,
             "source_version": source_version,
@@ -530,6 +598,8 @@ class ControlledIntakeEngine:
             "extraction_time": extraction_time_str,
             "import_time": import_time_str,
             "is_stale": is_stale,
+            "pilot_daily_limit": self.max_daily_items,
+            "pilot_daily_limit_exceeded": total_received > self.max_daily_items,
             "missing_feeds": missing_files,
             "survey_coverage_available": "survey_responses.csv" not in missing_files,
             "deletion_tombstones_processed": len(manifest.get("deletion_tombstones", [])),

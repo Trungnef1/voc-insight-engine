@@ -1,0 +1,28 @@
+{
+  "batch_id": "BATCH_20261126_B2B_GEN",
+  "source_version": "v1.2.0-b2b-generator",
+  "source_system": "songnhat_b2b_synthetic",
+  "load_mode": "snapshot",
+  "cutoff_time": "2026-11-26T17:00:00",
+  "extraction_time": "2026-11-26T17:00:00",
+  "expected_rows": {
+    "service_case_feedback.csv": 300,
+    "curated_correspondence.csv": 300,
+    "survey_responses.csv": 300,
+    "total": 900
+  },
+  "deletion_tombstones": [
+    "REC_SC_00005",
+    "REC_SC_00006"
+  ],
+  "files": [
+    "service_case_feedback.csv",
+    "curated_correspondence.csv",
+    "survey_responses.csv"
+  ],
+  "rfp_test_suites": {
+    "suite_increment": "/content/drive/MyDrive/__SongNhat/5_layer_core/0_ready_for_intake/b2b_pilot_generated/rfp_test_suites/suite_increment",
+    "suite_stale": "/content/drive/MyDrive/__SongNhat/5_layer_core/0_ready_for_intake/b2b_pilot_generated/rfp_test_suites/suite_stale",
+    "suite_missing_survey": "/content/drive/MyDrive/__SongNhat/5_layer_core/0_ready_for_intake/b2b_pilot_generated/rfp_test_suites/suite_missing_survey"
+  }
+}

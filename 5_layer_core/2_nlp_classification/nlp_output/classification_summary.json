@@ -1,21 +1,43 @@
 {
-  "taxonomy_version": "tax-v1.0.0",
-  "model_version": "lexicon-baseline-tax-v1.0.0",
-  "total_records_classified": 36108,
-  "needs_review_count": 21980,
-  "priority_flagged_count": 305,
+  "taxonomy_version": "tax-v1.1.0-b2b",
+  "model_version": "lexicon-baseline-tax-v1.1.0-b2b",
+  "total_records_classified": 891,
+  "needs_review_count": 535,
+  "priority_flagged_count": 96,
   "theme_counts": {
-    "pricing_quotation": 8579,
-    "customer_service": 5843,
-    "product_quality": 17281,
-    "technical_support": 3383,
-    "delivery_leadtime": 1189,
-    "safety_incident": 298
+    "delivery_leadtime": 392,
+    "pricing_quotation": 312,
+    "technical_support": 530,
+    "customer_service": 319,
+    "product_quality": 537,
+    "safety_incident": 96
   },
   "sentiment_counts": {
-    "positive": 14122,
-    "neutral": 13716,
-    "negative": 6047,
-    "mixed": 2688
+    "neutral": 1057,
+    "positive": 514,
+    "negative": 505,
+    "mixed": 110
+  },
+  "evaluation": {
+    "evaluated_records": 891,
+    "at01_theme_macro_f1": 0.6052,
+    "at01_per_theme_f1": {
+      "customer_service": 0.365,
+      "delivery_leadtime": 0.6244,
+      "pricing_quotation": 0.7187,
+      "product_quality": 0.324,
+      "safety_incident": 0.9897,
+      "technical_support": 0.6096
+    },
+    "at02_sentiment_macro_f1": 0.3492,
+    "at02_per_sentiment_f1": {
+      "positive": 0.3408,
+      "negative": 0.7082,
+      "mixed": 0.0076,
+      "neutral": 0.3402
+    },
+    "at03_safety_total": 98,
+    "at03_safety_flagged": 96,
+    "at03_safety_recall": 0.9796
   }
 }

@@ -109,6 +109,73 @@ class TestControlledIntakeEngine(unittest.TestCase):
             self.assertEqual(sc_rec2["rows_accepted"], 0)
             self.assertEqual(sc_rec2["rows_quarantined"], 2)
 
+    def test_late_file_cannot_overwrite_newer_version(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            in_new = tmp_path / "in_new"
+            in_old = tmp_path / "in_old"
+            out_dir = tmp_path / "out"
+            in_new.mkdir()
+            in_old.mkdir()
+
+            for d, b_id, ext, txt in [
+                (in_new, "B_NEW", "2026-11-20T10:00:00", "Bản mới nhất"),
+                (in_old, "B_OLD", "2026-11-18T10:00:00", "Bản cũ đến muộn"),
+            ]:
+                manifest = {
+                    "batch_id": b_id,
+                    "source_version": "v1.0",
+                    "load_mode": "increment",
+                    "cutoff_time": ext,
+                    "extraction_time": ext,
+                    "expected_rows": {"service_case_feedback.csv": 1},
+                    "files": ["service_case_feedback.csv"],
+                }
+                (d / "batch_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+                with (d / "service_case_feedback.csv").open("w", encoding="utf-8", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(["record_id", "case_id", "customer_id", "channel", "event_time", "author_role", "text", "product_id"])
+                    w.writerow(["SC_LATE", "C1", "CUST_1", "ticket", "2026-11-18T09:00:00", "customer", txt, "MTR-100"])
+
+            engine = ControlledIntakeEngine(output_dir=out_dir)
+            r_new = engine.process_batch(in_new)
+            self.assertEqual(r_new["reconciliation"][0]["rows_accepted"], 1)
+
+            r_old = engine.process_batch(in_old)
+            self.assertEqual(r_old["reconciliation"][0]["rows_accepted"], 0)
+            self.assertEqual(r_old["reconciliation"][0]["rows_quarantined"], 1)
+            q_file = out_dir / "quarantine_queue" / "quarantine_service_case_feedback.csv"
+            self.assertIn("Late file", q_file.read_text(encoding="utf-8"))
+
+    def test_oversized_retains_priority_scan_and_pilot_limit_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            in_dir = tmp_path / "in"
+            out_dir = tmp_path / "out"
+            in_dir.mkdir()
+
+            manifest = {
+                "batch_id": "B_OVER",
+                "source_version": "v1.0",
+                "load_mode": "snapshot",
+                "cutoff_time": "2026-11-26T10:00:00",
+                "extraction_time": "2026-11-26T10:00:00",
+                "expected_rows": {"service_case_feedback.csv": 1},
+                "files": ["service_case_feedback.csv"],
+            }
+            (in_dir / "batch_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with (in_dir / "service_case_feedback.csv").open("w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(["record_id", "case_id", "customer_id", "channel", "event_time", "author_role", "text", "product_id"])
+                w.writerow(["SC_OVER", "C_OVER", "CUST_1", "ticket", "2026-11-26T09:00:00", "customer", "Motor quá nhiệt " + "x" * 8001, "MTR-100"])
+
+            engine = ControlledIntakeEngine(output_dir=out_dir, max_daily_items=0)
+            report = engine.process_batch(in_dir)
+            self.assertTrue(report["pilot_daily_limit_exceeded"])
+            sc_rec = report["reconciliation"][0]
+            self.assertEqual(sc_rec["rows_quarantined"], 1)
+            self.assertEqual(sc_rec["priority_flagged_count"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

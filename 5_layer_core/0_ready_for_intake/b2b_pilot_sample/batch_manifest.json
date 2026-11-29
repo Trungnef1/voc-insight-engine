@@ -1,0 +1,19 @@
+{
+  "batch_id": "BATCH_20261126_PILOT_01",
+  "source_version": "v1.0.0-b2b-pilot-sample",
+  "load_mode": "snapshot",
+  "cutoff_time": "2026-11-26T15:00:00",
+  "extraction_time": "2026-11-26T15:05:00",
+  "expected_rows": {
+    "service_case_feedback.csv": 6,
+    "curated_correspondence.csv": 6,
+    "survey_responses.csv": 6,
+    "total": 18
+  },
+  "deletion_tombstones": [],
+  "files": [
+    "service_case_feedback.csv",
+    "curated_correspondence.csv",
+    "survey_responses.csv"
+  ]
+}

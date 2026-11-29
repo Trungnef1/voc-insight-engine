@@ -1,0 +1,16 @@
+{
+  "batch_id": "BATCH_20261127_INCREMENT",
+  "source_version": "v1.2.0-b2b-generator",
+  "source_system": "songnhat_b2b_synthetic",
+  "load_mode": "increment",
+  "cutoff_time": "2026-11-27T08:00:00",
+  "extraction_time": "2026-11-27T08:00:00",
+  "expected_rows": {
+    "service_case_feedback.csv": 6,
+    "total": 6
+  },
+  "deletion_tombstones": [],
+  "files": [
+    "service_case_feedback.csv"
+  ]
+}

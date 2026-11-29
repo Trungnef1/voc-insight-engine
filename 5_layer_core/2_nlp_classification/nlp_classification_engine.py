@@ -1,4 +1,13 @@
-"""Layer 2: NLP & Classification Engine (ANL 01 - ANL 05, B 02)."""
+"""Layer 2: NLP & Classification Engine (ANL 01 - ANL 05, B 02, VN 01, AT 01 - AT 03).
+
+RFP Coverage:
+- ANL 01: Pluggable baseline/classifier interface (`BaseClassifier`, `DeterministicLexiconClassifier`, `PhoBERTClassifier`).
+- ANL 02: Multi-label theme classification with exact evidence spans (`span_start`, `span_end`, `evidence_span`) and `needs_review` abstention.
+- ANL 03: Aspect-level sentiment (4 labels: `positive`, `negative`, `mixed`, `neutral`) with Vietnamese negation handling (`VN 01`).
+- ANL 04: Attribution separation (`customer_report` vs `staff_observation`) without fabricating root causes.
+- ANL 05 / AT 03: Rule-based safety priority flag preservation (`priority_flag` from Layer 1 or `safety_incident`).
+- B 02: Draft classification output (`classifications.jsonl`, `review_candidates.csv`, `classification_summary.json`).
+"""
 
 from __future__ import annotations
 
@@ -13,28 +22,34 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-NEGATION_WORDS = {"không", "ko", "k", "chưa", "chẳng", "chả", "đâu có", "khỏi"}
+# [VN 01 / ANL 03] Vietnamese negation cues (diacritic & non-diacritic)
+NEGATION_WORDS = {"không", "khong", "ko", "k", "chưa", "chua", "chẳng", "chả", "đâu có", "khỏi"}
 
+# [ANL 03] Positive sentiment lexicon for industrial B2B Vietnamese
 POSITIVE_LEXICON = {
-    "tốt", "ok", "oke", "okie", "ổn", "mượt", "nhanh", "trâu", "đẹp", "nét",
-    "rõ", "nhiệt tình", "chu đáo", "vui vẻ", "tuyệt vời", "hài lòng", "ưng",
-    "ngon", "xịn", "đỉnh", "mạnh", "khỏe", "đầy đủ", "hay", "tích cực", "sáng",
+    "tốt", "ok", "oke", "okie", "ổn", "ổn định", "mượt", "nhanh", "trâu", "đẹp", "nét",
+    "rõ", "rõ ràng", "minh bạch", "nhiệt tình", "chu đáo", "chuyên nghiệp", "vui vẻ",
+    "tuyệt vời", "hài lòng", "ưng", "ngon", "xịn", "đỉnh", "mạnh", "khỏe", "đầy đủ",
+    "hay", "tích cực", "sáng", "êm", "chạy êm", "cảm ơn", "đạt yêu cầu",
 }
 
+# [ANL 03] Negative sentiment lexicon for industrial B2B Vietnamese (diacritic & non-diacritic)
 NEGATIVE_LEXICON = {
-    "kém", "tệ", "xấu", "chậm", "trễ", "lag", "giật", "đơ", "treo", "lỗi",
-    "hỏng", "hư", "rè", "mờ", "tối", "yếu", "nóng", "quá nhiệt", "khét",
-    "cháy", "nổ", "thất vọng", "chán", "bực", "ức chế", "lừa", "tụt", "hao",
-    "nhòe", "chập chờn", "khó chịu", "ồn", "rung",
+    "kém", "tệ", "xấu", "chậm", "hơi chậm", "hơi lâu", "trễ", "tre", "lag", "giật", "đơ",
+    "treo", "lỗi", "hỏng", "hư", "rè", "mờ", "tối", "yếu", "nóng", "quá nhiệt", "nóng bất thường",
+    "khét", "mùi khét", "cháy", "nổ", "chập điện", "rò rỉ", "khẩn cấp", "thất vọng", "chán",
+    "bực", "ức chế", "lừa", "tụt", "hao", "nhòe", "chập chờn", "khó chịu", "ồn", "rung",
+    "rung lắc", "thiếu", "chưa đầy đủ", "không thấy", "khong thay",
 }
 
 
 def normalize_nfc(text: str) -> str:
+    """[VN 01] Normalize Vietnamese Unicode text to NFC form before matching."""
     return unicodedata.normalize("NFC", text or "")
 
 
 def find_evidence_span(text: str, keyword: str) -> Tuple[int, int, str]:
-    """Return (start, end, exact_substring) around the matched keyword."""
+    """[ANL 02] Return (start, end, exact_substring) around the matched keyword for grounding."""
     lower_text = text.lower()
     idx = lower_text.find(keyword.lower())
     if idx == -1:
@@ -45,7 +60,7 @@ def find_evidence_span(text: str, keyword: str) -> Tuple[int, int, str]:
 
 
 def score_local_sentiment(snippet: str) -> str:
-    """Determine positive/negative/mixed/neutral with Vietnamese negation & multi-word phrases."""
+    """[ANL 03 / VN 01] Determine positive/negative/mixed/neutral with Vietnamese negation & multi-word phrases."""
     lower = snippet.lower()
     pos_hits = 0
     neg_hits = 0
@@ -91,6 +106,8 @@ def score_local_sentiment(snippet: str) -> str:
 
 @dataclass
 class AspectPrediction:
+    """[ANL 02 / ANL 03] Single theme-sentiment prediction anchored to an exact text span."""
+
     theme_id: str
     theme_label: str
     sentiment: str
@@ -101,7 +118,7 @@ class AspectPrediction:
 
 
 class BaseClassifier(ABC):
-    """Pluggable classifier interface (ANL 01)."""
+    """[ANL 01] Pluggable classifier interface supporting keyword baseline or fine-tuned models."""
 
     model_version: str
 
@@ -111,7 +128,7 @@ class BaseClassifier(ABC):
 
 
 class DeterministicLexiconClassifier(BaseClassifier):
-    """Fast CPU baseline classifier using signed taxonomy keywords + negation rules."""
+    """[ANL 01 / ANL 02 / ANL 03] Fast CPU baseline classifier using versioned taxonomy keywords + negation rules."""
 
     def __init__(self, taxonomy_path: Path) -> None:
         with taxonomy_path.open("r", encoding="utf-8") as f:
@@ -121,6 +138,7 @@ class DeterministicLexiconClassifier(BaseClassifier):
         self.model_version = f"lexicon-baseline-{self.taxonomy_version}"
 
     def predict(self, text: str) -> List[AspectPrediction]:
+        """[ANL 02 / ANL 03] Extract all matching themes, evidence spans, local sentiments, and confidence scores."""
         lower_text = text.lower()
         predictions: List[AspectPrediction] = []
         for theme in self.themes:
@@ -150,7 +168,7 @@ class DeterministicLexiconClassifier(BaseClassifier):
 
 
 class PhoBERTClassifier(BaseClassifier):
-    """Adapter stub for local fine-tuned PhoBERT (FP16 on RTX 4050 6GB VRAM)."""
+    """[ANL 01] Adapter stub for local fine-tuned PhoBERT (FP16 on GPU)."""
 
     def __init__(self, model_dir: Path, taxonomy_path: Path) -> None:
         self.model_dir = model_dir
@@ -163,12 +181,90 @@ class PhoBERTClassifier(BaseClassifier):
         )
 
 
+def evaluate_against_ground_truth(
+    classifications_path: Path,
+    ground_truth_path: Path,
+) -> Dict[str, Any]:
+    """[AT 01 / AT 02 / AT 03] Compute Theme Macro F1, Sentiment Macro F1, and Safety Priority Recall."""
+    gt_map: Dict[str, Dict[str, Any]] = {}
+    with ground_truth_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                obj = json.loads(line)
+                gt_map[obj["record_id"]] = obj
+
+    preds_map: Dict[str, Dict[str, Any]] = {}
+    with classifications_path.open("r", encoding="utf-8") as f:
+        for line in f:
+            if line.strip():
+                obj = json.loads(line)
+                preds_map[obj["record_id"]] = obj
+
+    matched_ids = [rid for rid in preds_map if rid in gt_map]
+    themes = sorted({gt_map[rid]["theme_id"] for rid in matched_ids})
+    sentiments = ["positive", "negative", "mixed", "neutral"]
+
+    # [AT 01] Per-theme F1 (multi-label match: true theme present in predicted aspects)
+    theme_f1: Dict[str, float] = {}
+    for th in themes:
+        tp = fp = fn = 0
+        for rid in matched_ids:
+            y_true = gt_map[rid]["theme_id"] == th
+            y_pred = any(a["theme_id"] == th for a in preds_map[rid].get("aspects", []))
+            if y_true and y_pred:
+                tp += 1
+            elif not y_true and y_pred:
+                fp += 1
+            elif y_true and not y_pred:
+                fn += 1
+        prec = tp / (tp + fp) if (tp + fp) else 0.0
+        rec = tp / (tp + fn) if (tp + fn) else 0.0
+        theme_f1[th] = round((2 * prec * rec / (prec + rec)) if (prec + rec) else 0.0, 4)
+
+    # [AT 02] Aspect sentiment Macro F1 on primary/matched theme
+    sent_f1: Dict[str, float] = {}
+    for s in sentiments:
+        tp = fp = fn = 0
+        for rid in matched_ids:
+            true_theme = gt_map[rid]["theme_id"]
+            true_sent = gt_map[rid]["sentiment"]
+            aspects = preds_map[rid].get("aspects", [])
+            matched_asp = next((a for a in aspects if a["theme_id"] == true_theme), None)
+            pred_sent = matched_asp["sentiment"] if matched_asp else (aspects[0]["sentiment"] if aspects else "neutral")
+            if true_sent == s and pred_sent == s:
+                tp += 1
+            elif true_sent != s and pred_sent == s:
+                fp += 1
+            elif true_sent == s and pred_sent != s:
+                fn += 1
+        prec = tp / (tp + fp) if (tp + fp) else 0.0
+        rec = tp / (tp + fn) if (tp + fn) else 0.0
+        sent_f1[s] = round((2 * prec * rec / (prec + rec)) if (prec + rec) else 0.0, 4)
+
+    # [AT 03] Safety incident priority flag recall
+    safety_ids = [rid for rid in matched_ids if gt_map[rid].get("priority_flag")]
+    safety_flagged = sum(1 for rid in safety_ids if preds_map[rid].get("priority_flag"))
+
+    return {
+        "evaluated_records": len(matched_ids),
+        "at01_theme_macro_f1": round(sum(theme_f1.values()) / len(theme_f1), 4) if theme_f1 else 0.0,
+        "at01_per_theme_f1": theme_f1,
+        "at02_sentiment_macro_f1": round(sum(sent_f1.values()) / len(sent_f1), 4) if sent_f1 else 0.0,
+        "at02_per_sentiment_f1": sent_f1,
+        "at03_safety_total": len(safety_ids),
+        "at03_safety_flagged": safety_flagged,
+        "at03_safety_recall": round(safety_flagged / len(safety_ids), 4) if safety_ids else 0.0,
+    }
+
+
 def classify_records(
     input_dir: Path,
     output_dir: Path,
     classifier: BaseClassifier,
     taxonomy_version: str,
+    ground_truth_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
+    """[B 02 / ANL 01-05] Classify Layer 1 normalized CSVs into draft JSONL, review queue, and summary."""
     output_dir.mkdir(parents=True, exist_ok=True)
     out_jsonl = output_dir / "classifications.jsonl"
     review_csv = output_dir / "review_candidates.csv"
@@ -193,6 +289,7 @@ def classify_records(
                     total_records += 1
                     text = normalize_nfc(row.get("text") or "")
                     author_role = row.get("author_role") or "unknown"
+                    # [ANL 04 / DAT 01] Keep staff observations separate from direct customer reports
                     attribution_type = (
                         "staff_observation"
                         if author_role == "staff_note"
@@ -202,10 +299,11 @@ def classify_records(
 
                     preds = classifier.predict(text)
 
-                    # ANL 05: safety_incident or Layer 1 priority_flag stays active
+                    # [ANL 05 / AT 03] Safety incident or Layer 1 priority_flag stays active
                     if any(p.theme_id == "safety_incident" for p in preds):
                         priority_flag = True
 
+                    # [ANL 02] Abstention / needs_review gating
                     needs_review = False
                     uncertainty_reason = ""
                     if not preds:
@@ -271,7 +369,7 @@ def classify_records(
             writer.writeheader()
             writer.writerows(review_rows)
 
-    summary = {
+    summary: Dict[str, Any] = {
         "taxonomy_version": taxonomy_version,
         "model_version": classifier.model_version,
         "total_records_classified": total_records,
@@ -280,12 +378,16 @@ def classify_records(
         "theme_counts": dict(theme_counts),
         "sentiment_counts": dict(sentiment_counts),
     }
+    if ground_truth_path is not None and ground_truth_path.exists():
+        summary["evaluation"] = evaluate_against_ground_truth(out_jsonl, ground_truth_path)
+
     with summary_json.open("w", encoding="utf-8") as f_sum:
         json.dump(summary, f_sum, ensure_ascii=False, indent=2)
     return summary
 
 
 def main() -> None:
+    """[B 02] CLI entry point for Layer 2 NLP Classification Engine."""
     parser = argparse.ArgumentParser(description="Run Layer 2 NLP Classification Engine")
     parser.add_argument("--input-dir", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
@@ -294,11 +396,21 @@ def main() -> None:
         default=Path(__file__).parent / "taxonomy_v1.json",
         type=Path,
     )
+    parser.add_argument(
+        "--ground-truth",
+        default=None,
+        type=Path,
+        help="Optional ground_truth_labels.jsonl to compute AT 01 / AT 02 / AT 03 metrics.",
+    )
     args = parser.parse_args()
 
     classifier = DeterministicLexiconClassifier(args.taxonomy)
     summary = classify_records(
-        args.input_dir, args.output_dir, classifier, classifier.taxonomy_version
+        args.input_dir,
+        args.output_dir,
+        classifier,
+        classifier.taxonomy_version,
+        ground_truth_path=args.ground_truth,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 

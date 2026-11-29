@@ -1,0 +1,11 @@
+record_id,case_id,customer_id,channel,event_time,author_role,text,subject
+REC_CORR_001,CASE_B2B_006,CUST_SN_05,email,2026-11-24T08:45:00,customer,"Kính gửi Phòng Kinh doanh SongNhat, bảng báo giá van công nghiệp VLV-050 đợt 2 rất rõ ràng, chi tiết thuế và điều kiện giao hàng. Tuy nhiên thời gian phản hồi email hơi lâu (mất 3 ngày làm việc). Trân trọng, Nguyễn Văn Minh - SĐT: 0912345678.",Re: Báo giá lô van công nghiệp VLV-050 đợt 2
+REC_CORR_002,CASE_B2B_006,CUST_SN_05,email,2026-11-24T11:00:00,staff_note,"Đã xin lỗi khách hàng về độ trễ phản hồi và xác nhận giữ nguyên hiệu lực báo giá đến hết tháng.",Re: Báo giá lô van công nghiệp VLV-050 đợt 2
+REC_CORR_003,CASE_B2B_007,CUST_SN_06,email,2026-11-25T09:10:00,customer,"Chào anh/chị, chúng tôi chuyển tiếp lại phản ánh về lô motor MTR-100 bị rò rỉ dầu ở phớt trục. Mong đội kỹ thuật sắp xếp lịch bảo hành trong tuần này.
+-----Original Message-----
+From: kythuat@nhamay-khachhang.vn
+Sent: 2026-11-23 15:30
+Subject: Lỗi rò dầu MTR-100 khi chạy thử tải",Fwd: Lỗi rò dầu MTR-100 khi chạy thử tải
+REC_CORR_004,CASE_B2B_008,CUST_SN_02,email,2026-11-25T13:40:00,customer,"Bên em đã nhận đủ chứng từ CO/CQ và manual của bơm PMP-220. Đội giao nhận phối hợp rất tốt tại cổng nhà máy.",Xác nhận bàn giao chứng từ PMP-220
+REC_CORR_005,CASE_B2B_009,unknown,email,2026-11-26T08:15:00,customer,"Cho hỏi đơn hàng phụ tùng bảo trì máy nén khí bao giờ xuất kho vậy em? Gọi hotline không thấy ai nghe máy.",Hỏi tiến độ xuất kho phụ tùng
+REC_CORR_006,CASE_B2B_010,CUST_SN_07,email,2026-11-26T10:30:00,customer,"Cảm ơn đội service SongNhat đã hỗ trợ cân chỉnh đồng tâm trục motor sáng nay, dây chuyền đã chạy ổn định trở lại.",Cảm ơn hỗ trợ kỹ thuật tại xưởng

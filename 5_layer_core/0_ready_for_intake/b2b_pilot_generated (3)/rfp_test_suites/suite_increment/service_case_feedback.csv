@@ -1,0 +1,7 @@
+record_id,case_id,customer_id,channel,event_time,author_role,text,product_id
+REC_INC_SC_00001,CASE_INC_00001,CUST_SN_001,ticket,2026-11-26T09:11:00,customer,Cập nhật kiểm tra thiết bị ABB-M2BAX tại Long An.,ABB-ACH580
+REC_INC_SC_00002,CASE_INC_00002,CUST_SN_002,ticket,2026-11-26T09:12:00,customer,Cập nhật kiểm tra thiết bị BALDOR-NEMA tại Long An.,ABB-M3BP
+REC_INC_SC_00003,CASE_INC_00003,CUST_SN_003,ticket,2026-11-26T09:13:00,customer,Cập nhật kiểm tra thiết bị BALDOR-NEMA tại Bắc Ninh.,BALDOR-NEMA
+REC_INC_SC_00004,CASE_INC_00004,CUST_SN_004,ticket,2026-11-26T09:14:00,customer,Cập nhật kiểm tra thiết bị ABB-M2BAX tại Bắc Ninh.,DODGE-MAXUM-XTR
+REC_INC_SC_00005,CASE_INC_00005,CUST_SN_005,ticket,2026-11-26T09:15:00,customer,Cập nhật kiểm tra thiết bị DODGE-SLEEVOIL tại Bắc Ninh.,DODGE-MAXUM-XTR
+REC_SC_00001,CASE_SC_00001,CUST_SN_008,ticket,2026-11-25T08:10:00,customer,Motor ABB-M2BAX tại xưởng Long An chạy 2 tiếng bị nóng bất thường.,ABB-M2BAX

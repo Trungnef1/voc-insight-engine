@@ -1,0 +1,7 @@
+record_id,case_id,customer_id,channel,event_time,author_role,text,product_id
+REC_SC_001,CASE_B2B_001,CUST_SN_01,ticket,2026-11-24T08:30:00,customer,"Motor MTR-100 chạy khoảng 2 tiếng bị nóng bất thường, có mùi khét nhẹ ở hộp đấu dây. Đề nghị kỹ thuật SongNhat kiểm tra gấp.",MTR-100
+REC_SC_002,CASE_B2B_001,CUST_SN_01,ticket,2026-11-24T09:15:00,staff_note,"Đã tiếp nhận ticket từ nhà máy Bình Dương, chuyển đội bảo trì hiện trường kiểm tra tải và cách điện.",MTR-100
+REC_SC_003,CASE_B2B_002,CUST_SN_02,service_sheet,2026-11-24T10:00:00,customer,"Bơm PMP-220 lắp đặt xong chạy êm nhưng tài liệu hướng dẫn đấu nối biến tần bằng tiếng Việt còn thiếu thông số.",PMP-220
+REC_SC_004,CASE_B2B_003,CUST_SN_03,portal,,customer,"giao hang van VLV-050 tre 3 ngay so voi lich hen, khong thay ai bao truoc cho kho ben minh.",VLV-050
+REC_SC_005,CASE_B2B_004,unknown,ticket,2026-11-25T14:20:00,unknown,"Bảo trì định kỳ tuần trước kỹ thuật làm kỹ, nhưng phản hồi báo giá linh kiện thay thế hơi chậm.",MTR-100
+REC_SC_006,CASE_B2B_005,CUST_SN_04,portal,2026-11-25T16:05:00,customer,"Nhanh ghê, đặt phớt làm kín cho PMP-220 từ đầu tháng mà cuối tháng mới thấy giao.",PMP-220

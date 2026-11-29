@@ -62,6 +62,27 @@
           "at": "2026-11-20T18:26:55"
         }
       ]
+    },
+    "RPT_20261128_231901": {
+      "report_id": "RPT_20261128_231901",
+      "snapshot_id": "SNAP_20261128_231901",
+      "policy_version": "policy-v1.0.0",
+      "status": "under_review",
+      "named_owner": "VoC_Lead_SongNhat",
+      "decision_reason": "Initial review",
+      "updated_at": "2026-11-28T23:19:01",
+      "history": [
+        {
+          "status": "draft",
+          "at": "2026-11-28T23:19:01"
+        },
+        {
+          "status": "under_review",
+          "owner": "VoC_Lead_SongNhat",
+          "reason": "Initial review",
+          "at": "2026-11-28T23:19:01"
+        }
+      ]
     }
   }
 }
