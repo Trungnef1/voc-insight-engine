@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>01_INTAKE // VoC Insight Engine</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[01 // CONTROLLED_INTAKE]</div>
+        <h1>Nạp dữ liệu có kiểm soát & Hàng cách ly (Quarantine)</h1>
+        <p class="subtitle">Đối soát manifest bắt buộc: received = accepted + quarantined + duplicate_retries (DAT 01 - DAT 05)</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-load-sample" class="btn btn-primary">Nạp 3 file CSV mẫu</button>
+        <button id="btn-reset" class="btn btn-danger">Xóa dữ liệu (Admin)</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Tổng dòng nhận (Received)</span>
+        <strong id="kpi-received" class="kpi-value">0</strong>
+        <span id="kpi-batches" class="kpi-sub">0 batch đã nạp</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Hợp lệ được phép xem</span>
+        <strong id="kpi-accepted" class="kpi-value">0</strong>
+        <span id="kpi-units" class="kpi-sub">Cases: 0 | Customers: 0</span>
+      </div>
+      <div class="kpi-card kpi-quarantine kpi-static">
+        <span class="kpi-label">Hàng cách ly (Quarantined)</span>
+        <strong id="kpi-quarantined" class="kpi-value">0</strong>
+        <span id="kpi-dup" class="kpi-sub">Retry trùng lặp: 0</span>
+      </div>
+      <div class="kpi-card kpi-warn kpi-static">
+        <span class="kpi-label">Cờ ưu tiên (Rule-based)</span>
+        <strong id="kpi-priority" class="kpi-value">0</strong>
+        <span class="kpi-sub">Quét 100% tập được phép</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Ngày chưa rõ (Unknown Date)</span>
+        <strong id="kpi-unknown-date" class="kpi-value">0</strong>
+        <span class="kpi-sub">Không tự gán ngày nhập</span>
+      </div>
+    </section>
+
+    <section class="workspace-grid">
+      <aside class="sidebar">
+        <div class="panel">
+          <h2>Tải lên file CSV (UTF-8)</h2>
+          <form id="csv-form" class="form-stack">
+            <label>
+              Schema đầu vào
+              <select id="csv-schema">
+                <option value="service_case_feedback">service_case_feedback</option>
+                <option value="survey_response">survey_response</option>
+                <option value="curated_correspondence">curated_correspondence</option>
+              </select>
+            </label>
+            <label>
+              Tệp CSV
+              <input id="csv-file" type="file" accept=".csv">
+            </label>
+            <button type="submit" class="btn btn-primary">Kiểm tra & Nạp Batch</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2>Nhập nhanh 1 bản ghi</h2>
+          <form id="single-form" class="form-stack">
+            <label>
+              Schema
+              <select id="f-schema">
+                <option value="service_case_feedback">service_case_feedback</option>
+                <option value="survey_response">survey_response</option>
+                <option value="curated_correspondence">curated_correspondence</option>
+              </select>
+            </label>
+            <div class="form-row">
+              <label>Customer Key <input id="f-customer" type="text" placeholder="VD: C010"></label>
+              <label>Case Key <input id="f-case" type="text" placeholder="VD: CASE10"></label>
+            </div>
+            <div class="form-row">
+              <label>
+                Access Label
+                <select id="f-access">
+                  <option value="internal">internal</option>
+                  <option value="restricted">restricted</option>
+                </select>
+              </label>
+              <label>Rating (0-10) <input id="f-rating" type="number" min="0" max="10" placeholder="Trống"></label>
+            </div>
+            <label>
+              Nội dung phản hồi
+              <textarea id="f-text" rows="3" placeholder="Nhập nội dung phản hồi tiếng Việt..."></textarea>
+            </label>
+            <button type="submit" class="btn btn-secondary">Nạp bản ghi</button>
+          </form>
+        </div>
+      </aside>
+
+      <section class="sidebar">
+        <div class="panel">
+          <h2>Lịch sử Batch & Đối soát Manifest</h2>
+          <div style="overflow-x: auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Batch</th>
+                  <th>Nguồn</th>
+                  <th>Schema</th>
+                  <th>Received</th>
+                  <th>Accepted</th>
+                  <th>Quarantined</th>
+                  <th>Retries</th>
+                </tr>
+              </thead>
+              <tbody id="batch-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Hàng cách ly (Quarantine Queue)</h2>
+            <span id="quarantine-count-label" class="badge badge-quarantine">0 bản ghi</span>
+          </div>
+          <div id="quarantine-list" class="items-list"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

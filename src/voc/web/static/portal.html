@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VoC Insight Engine // SongNhat Portal</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-title">VOC_ENGINE // SONGNHAT</div>
+      <div class="brand-sub">DETERMINISTIC + GROUNDED + SEC_01 / SEC_04</div>
+    </div>
+    <nav class="nav-links">
+      <a class="nav-link active" href="/">PORTAL</a>
+      <a class="nav-link" href="/employee">EMPLOYEE</a>
+      <a class="nav-link nav-sim" href="/customer">CUSTOMER</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[VOC_PORTAL // ROLE_SEPARATION]</div>
+        <h1>Voice of Customer Insight Engine</h1>
+        <p class="subtitle">Chọn khu vực làm việc: Không gian nội bộ cho Nhân viên SongNhat hoặc Cổng gửi phản hồi dành cho Khách hàng.</p>
+      </div>
+    </div>
+
+    <section class="portal-grid">
+      <article class="portal-card">
+        <div class="page-tag">[INTERNAL // /employee]</div>
+        <h2>Không gian Nhân viên (Employee Workspace)</h2>
+        <p class="subtitle">
+          Toàn bộ 5 bước nghiệp vụ VoC có phân quyền phía server (<code>analyst / reviewer / admin</code>):
+        </p>
+        <ul class="portal-list">
+          <li><code>/employee</code> — 01_INTAKE: Nạp CSV / bản ghi, đối soát manifest, hàng cách ly</li>
+          <li><code>/employee/classification</code> — 02_CLASSIFY: Phân loại chủ đề, cờ ưu tiên, sửa nhãn có lý do (INS 08)</li>
+          <li><code>/employee/measurement</code> — 03_MEASURE: Đếm xác định tách đơn vị &amp; 5 lớp SEC 04</li>
+          <li><code>/employee/reports</code> — 04_REPORTS: Báo cáo trích dẫn nguồn, duyệt trạng thái, xuất MD/CSV/PDF</li>
+          <li><code>/employee/review</code> — 05_REVIEW: Hàng đợi nhân viên duyệt &amp; sổ đề xuất hành động (INS 06/07)</li>
+        </ul>
+        <div class="portal-actions">
+          <a href="/employee" class="btn btn-primary">Vào Không gian Nhân viên (/employee)</a>
+        </div>
+      </article>
+
+      <article class="portal-card portal-card-customer">
+        <div class="page-tag">[EXTERNAL_SIM // /customer]</div>
+        <h2>Cổng Phản Hồi Khách Hàng (Customer Portal)</h2>
+        <p class="subtitle">
+          Giao diện tách biệt hoàn toàn với không gian nội bộ, cho phép mô phỏng khách hàng gửi phiếu phản ánh hoặc khảo sát NPS và quan sát luồng xử lý thực tế trên backend.
+        </p>
+        <ul class="portal-list">
+          <li>4 kịch bản mẫu: Sự cố an toàn, Giao trễ, Khảo sát NPS 9/10, Dữ liệu bẫy rỗng</li>
+          <li>Theo dõi 5 bước xử lý thời gian thực: Intake, Validator, Rules, Counting, Review Queue</li>
+          <li>Không hiển thị thanh điều hướng nội bộ hay bộ chuyển vai trò nhân viên</li>
+        </ul>
+        <div class="portal-actions">
+          <a href="/customer" class="btn btn-ok">Mở Cổng Khách Hàng (/customer)</a>
+        </div>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

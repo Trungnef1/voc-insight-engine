@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>02_CLASSIFY // VoC Insight Engine</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[02 // CLASSIFICATION_AND_EVIDENCE]</div>
+        <h1>Phân loại khía cạnh, Cờ ưu tiên & Sửa nhãn có bằng chứng</h1>
+        <p class="subtitle">Mọi cờ ưu tiên (P01-P12) và chủ đề (T01-T06) đều highlight trực tiếp trên văn bản gốc; nhân viên có thể chỉnh nhãn thủ công.</p>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="workspace-grid">
+      <aside class="sidebar">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Lọc theo chủ đề</h2>
+            <button id="btn-clear-theme" class="btn-link hidden">Bỏ lọc</button>
+          </div>
+          <div id="theme-filter-list" class="theme-list"></div>
+        </div>
+
+        <div class="panel">
+          <h2>Ghi chú phân quyền (SEC 01)</h2>
+          <p id="role-access-note" class="subtitle"></p>
+        </div>
+      </aside>
+
+      <section class="panel">
+        <div class="toolbar">
+          <div class="tabs">
+            <button class="tab active" data-filter="all">Tất cả hợp lệ</button>
+            <button class="tab" data-filter="priority">Chỉ cờ ưu tiên</button>
+          </div>
+          <input id="search-input" class="search-input" type="search" placeholder="Tìm văn bản, record_id, customer...">
+        </div>
+        <div id="classify-list" class="items-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/classification.js"></script>
+</body>
+</html>

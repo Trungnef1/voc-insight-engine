@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cổng Phản Hồi Khách Hàng - Mô Phỏng Luồng VoC</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[SIM_PORTAL // CUSTOMER_FLOW_TRACER]</div>
+        <h1>Cổng Phản Hồi Khách Hàng (Mô phỏng đầu vào)</h1>
+        <p class="subtitle">Đóng vai khách hàng gửi phản hồi và theo dõi dữ liệu đi qua 5 bước của VoC Engine</p>
+      </div>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="customer-grid">
+      <div class="panel">
+        <h2>1. Khách hàng gửi phản hồi</h2>
+        <p class="subtitle" style="margin-bottom: 12px;">
+          Chọn nhanh 1 kịch bản mẫu bên dưới hoặc tự nhập như khách hàng thật.
+        </p>
+
+        <div class="preset-grid">
+          <button type="button" class="preset-btn" data-preset="safety">
+            <strong>Kịch bản 1: Sự cố an toàn</strong>
+            <span>Kích hoạt cờ ưu tiên bằng luật (P06, P07)</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="delivery">
+            <strong>Kịch bản 2: Giao trễ & chậm trả lời</strong>
+            <span>Đa chủ đề, trích dẫn nhiều đoạn</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="survey">
+            <strong>Kịch bản 3: Khảo sát NPS 9/10</strong>
+            <span>Nguồn survey_response có rating thật</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="quarantine">
+            <strong>Kịch bản 4: Dữ liệu bẫy (rỗng)</strong>
+            <span>Bị validator đẩy vào hàng cách ly</span>
+          </button>
+        </div>
+
+        <div class="tabs" style="margin-bottom: 12px;">
+          <button type="button" class="tab active" data-mode="service_case_feedback">Phiếu hỗ trợ / Phản ánh</button>
+          <button type="button" class="tab" data-mode="survey_response">Khảo sát hài lòng (NPS)</button>
+        </div>
+
+        <form id="customer-form" class="form-stack">
+          <div class="form-row">
+            <label>
+              Mã khách hàng (Customer Key)
+              <input id="c-customer" type="text" value="C101" placeholder="Để trống = unknown">
+            </label>
+            <label>
+              Mã vụ việc (Case Key)
+              <input id="c-case" type="text" value="CASE-2026-01" placeholder="Để trống = unknown">
+            </label>
+          </div>
+
+          <div id="survey-rating-group" class="hidden">
+            <label>
+              Mức độ sẵn sàng giới thiệu (0 - 10)
+              <div id="rating-picker" class="rating-picker"></div>
+            </label>
+          </div>
+
+          <label>
+            Nội dung phản hồi của khách hàng
+            <textarea id="c-text" rows="4" placeholder="Nhập phản hồi tiếng Việt như khách hàng thật..."></textarea>
+          </label>
+
+          <button type="submit" class="btn btn-primary">Gửi phản hồi (Mô phỏng khách hàng)</button>
+        </form>
+
+        <div id="customer-receipt" class="receipt-box hidden"></div>
+      </div>
+
+      <div class="panel">
+        <h2>2. Dữ liệu vừa gửi đi qua hệ thống VoC như thế nào?</h2>
+        <p class="subtitle" style="margin-bottom: 14px;">
+          Mọi bước dưới đây chạy thật trên backend Python của dự án (không giả lập kết quả).
+        </p>
+
+        <div id="flow-steps" class="flow-steps">
+          <div class="flow-step">
+            <div class="flow-step-header">
+              <span class="flow-step-title">Bước 1: Tiếp nhận từ Cổng khách hàng (Intake API)</span>
+              <span class="badge badge-status-pending">Chờ gửi</span>
+            </div>
+            <div class="flow-step-body">Chưa có phản hồi nào được gửi trong phiên này. Hãy chọn 1 kịch bản hoặc nhập ở cột trái rồi bấm gửi.</div>
+          </div>
+
+          <div class="flow-step">
+            <div class="flow-step-header">
+              <span class="flow-step-title">Bước 2: Kiểm soát chất lượng & Cách ly (validator.py)</span>
+              <span class="badge badge-status-pending">Chờ gửi</span>
+            </div>
+            <div class="flow-step-body">Kiểm tra trường bắt buộc, trùng lặp, vai trò hợp lệ, độ dài tối đa (8000 ký tự, không cắt cụt) và quyết định chấp nhận hay đưa vào Quarantine.</div>
+          </div>
+
+          <div class="flow-step">
+            <div class="flow-step-header">
+              <span class="flow-step-title">Bước 3: Cờ ưu tiên & Trích dẫn bằng chứng (rules.py)</span>
+              <span class="badge badge-status-pending">Chờ gửi</span>
+            </div>
+            <div class="flow-step-body">Đối chiếu từ khóa ưu tiên (an toàn / dừng sản xuất) và chủ đề taxonomy, ghi lại chính xác vị trí ký tự trong văn bản gốc.</div>
+          </div>
+
+          <div class="flow-step">
+            <div class="flow-step-header">
+              <span class="flow-step-title">Bước 4: Đếm xác định tách biệt (counting.py)</span>
+              <span class="badge badge-status-pending">Chờ gửi</span>
+            </div>
+            <div class="flow-step-body">Code tự cộng riêng <code>items</code>, <code>cases</code>, <code>known_customers</code> và chỉ tính NPS khi có rating 0-10 thật.</div>
+          </div>
+
+          <div class="flow-step">
+            <div class="flow-step-header">
+              <span class="flow-step-title">Bước 5: Hàng đợi nhân viên duyệt (Human-in-the-loop)</span>
+              <span class="badge badge-status-pending">Chờ gửi</span>
+            </div>
+            <div class="flow-step-body">Hệ thống không tự liên hệ khách hay ghi CRM; bản ghi được đưa vào Không gian nhân viên ở trạng thái <code>pending</code> để con người duyệt.</div>
+          </div>
+        </div>
+
+        <div class="flow-cta">
+          <span class="subtitle">Muốn đóng vai nhân viên SongNhat để xem bảng tổng hợp và bấm Duyệt?</span>
+          <a href="/employee" class="btn btn-ok">Sang Không gian nhân viên (/employee)</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/customer.js"></script>
+</body>
+</html>

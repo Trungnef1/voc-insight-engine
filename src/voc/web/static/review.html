@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>05_REVIEW // VoC Insight Engine</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[05 // HUMAN_REVIEW_AND_GOVERNANCE]</div>
+        <h1>Hàng đợi Nhân viên Duyệt & Đề xuất Hành động Nội bộ (INS 06)</h1>
+        <p class="subtitle">Hệ thống không tự gửi email hay ghi CRM; mọi quyết định duyệt bản ghi và hành động nội bộ đều do Reviewer/Admin xác nhận.</p>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Hàng đợi duyệt bản ghi</h2>
+          <div class="tabs">
+            <button class="tab active" data-rtab="pending">Pending</button>
+            <button class="tab" data-rtab="approved">Approved</button>
+            <button class="tab" data-rtab="rejected">Rejected</button>
+          </div>
+        </div>
+        <div id="review-queue" class="items-list"></div>
+      </div>
+
+      <div class="sidebar">
+        <div class="panel">
+          <h2>Tạo Đề xuất Hành động Nội bộ (INS 06)</h2>
+          <form id="action-form" class="form-stack">
+            <label>
+              Nội dung đề xuất hành động
+              <input id="a-title" type="text" placeholder="VD: Rà soát quy trình báo lịch giao trễ tại Site A">
+            </label>
+            <div class="form-row">
+              <label>
+                Chủ đề liên quan
+                <select id="a-theme">
+                  <option value="response_time">response_time</option>
+                  <option value="quotation_clarity">quotation_clarity</option>
+                  <option value="delivery_communication">delivery_communication</option>
+                  <option value="product_documentation">product_documentation</option>
+                  <option value="service_coordination">service_coordination</option>
+                  <option value="reported_product_concern">reported_product_concern</option>
+                </select>
+              </label>
+              <label>
+                Người phụ trách (Owner)
+                <input id="a-owner" type="text" placeholder="VD: Service Manager">
+              </label>
+            </div>
+            <div class="form-row">
+              <label>Ngày rà soát <input id="a-due" type="date"></label>
+              <label>Mã bằng chứng (Record IDs) <input id="a-ref" type="text" placeholder="VD: S003, S004"></label>
+            </div>
+            <button type="submit" class="btn btn-primary">Lưu Đề xuất Hành động</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <h2>Danh sách Đề xuất Hành động</h2>
+          <div id="actions-list" class="items-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/review.js"></script>
+</body>
+</html>
