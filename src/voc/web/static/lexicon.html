@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>06_LEXICON // Thư Viện Từ Ngữ Hệ Thống</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[06 // KEYWORD_LIBRARY_CONFIG]</div>
+        <h1>Cấu Hình Thư Viện Từ Ngữ Hệ Thống</h1>
+        <p class="subtitle">Quản lý từ khóa nhận diện cờ ưu tiên, 6 nhóm chủ đề và gợi ý cảm xúc tiếng Việt. Áp dụng ngay cho các lần phân tích mới.</p>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-save-lexicon" class="btn btn-primary">Lưu cấu hình thư viện</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="panel" style="margin-bottom: 18px;">
+      <div class="panel-header">
+        <h2>Kết nối AI từ Google Colab Pro (Tùy chọn + Tự động Fallback)</h2>
+        <span id="ai-status-badge" class="badge">Đang kiểm tra...</span>
+      </div>
+      <p class="subtitle" style="margin-bottom: 10px;">
+        Văn bản luôn được che thông tin cá nhân (SĐT, Email, CCCD - SEC 03) trước khi gửi lên Colab Pro. Nếu Colab ngắt phiên, hệ thống tự chạy bằng thư viện từ ngữ bên dưới.
+      </p>
+      <div class="form-row" style="margin-bottom: 10px;">
+        <label>
+          Colab Pro Tunnel URL
+          <input id="ai-url" type="url" placeholder="VD: https://xxxx.trycloudflare.com">
+        </label>
+        <label>
+          API Token (Bearer)
+          <input id="ai-token" type="password" placeholder="Để trống nếu giữ nguyên token cũ">
+        </label>
+      </div>
+      <div class="review-bar" style="flex-wrap: wrap;">
+        <label class="check-pill">
+          <input id="ai-enabled" type="checkbox">
+          Bật phân tích kết hợp Colab Pro AI
+        </label>
+        <button id="btn-save-ai" type="button" class="btn btn-primary btn-sm">Lưu cấu hình AI</button>
+        <button id="btn-check-ai" type="button" class="btn btn-secondary btn-sm">Kiểm tra kết nối</button>
+      </div>
+    </section>
+
+    <section class="panel" style="margin-bottom: 18px;">
+      <h2>Kiểm thử nhanh câu phản hồi</h2>
+      <p class="subtitle" style="margin-bottom: 10px;">Nhập thử một câu phản hồi tiếng Việt để kiểm tra hệ thống bắt từ khóa nào (kể cả khi chưa bấm lưu hoặc sau khi lưu).</p>
+      <div class="review-bar" style="flex-wrap: wrap;">
+        <input id="lex-test-input" class="review-note-input" type="text" placeholder="VD: Motor nóng bất thường, giao hàng trễ và báo giá chưa rõ ràng...">
+        <button id="btn-test-lexicon" class="btn btn-ok">Chạy kiểm thử</button>
+      </div>
+      <div id="lex-test-result" class="hidden" style="margin-top: 12px;"></div>
+    </section>
+
+    <section class="two-col">
+      <div class="sidebar">
+        <div class="panel">
+          <h2>Từ khóa theo 6 Chủ đề</h2>
+          <div id="theme-lexicon-list" class="items-list"></div>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <div class="panel">
+          <h2>Từ khóa Cờ ưu tiên (An toàn &amp; Ngừng sản xuất)</h2>
+          <div class="review-bar" style="flex-wrap: wrap; margin-bottom: 12px;">
+            <input id="p-id" type="text" style="width: 90px;" placeholder="Mã (P13)">
+            <select id="p-group" style="width: 170px;">
+              <option value="safety">An toàn (safety)</option>
+              <option value="service_interruption">Ngừng sản xuất</option>
+            </select>
+            <input id="p-kw" class="review-note-input" type="text" placeholder="Từ khóa ưu tiên mới...">
+            <button id="btn-add-priority" type="button" class="btn btn-secondary btn-sm">Thêm luật</button>
+          </div>
+          <div style="overflow-x: auto;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mã luật</th>
+                  <th>Nhóm</th>
+                  <th>Từ khóa</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="priority-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Từ khóa gợi ý Cảm xúc</h2>
+          <div id="sentiment-lexicon-list" class="items-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/lexicon.js"></script>
+</body>
+</html>

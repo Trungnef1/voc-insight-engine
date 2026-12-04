@@ -24,7 +24,7 @@ async function refreshReviewPage() {
           <div class="item-text">${highlightText(item.text, item.evidence)}</div>
           <div class="badge-row">
             ${item.priority_flags.map((f) => `<span class="badge badge-priority">${escapeHtml(f.rule_id)}: ${escapeHtml(f.keyword)}</span>`).join("")}
-            ${item.themes.map((t) => `<span class="badge badge-theme">${escapeHtml(t)}</span>`).join("")}
+            ${item.themes.map((t) => `<span class="badge badge-theme">${escapeHtml(getThemeLabel(t))}</span>`).join("")}
           </div>
           <div class="review-bar">
             <input class="review-note-input" type="text" data-rnote="${item.id}" value="${escapeHtml(item.review_note)}" placeholder="Ghi chú duyệt...">
@@ -61,7 +61,7 @@ async function refreshReviewPage() {
         <article class="item-card">
           <div class="item-meta">
             <strong>#${a.id} // ${escapeHtml(a.title)}</strong>
-            <span class="badge badge-theme">${escapeHtml(a.theme_name)}</span>
+            <span class="badge badge-theme">${escapeHtml(getThemeLabel(a.theme_name))}</span>
           </div>
           <div class="badge-row">
             <span class="badge">Owner: ${escapeHtml(a.owner)}</span>

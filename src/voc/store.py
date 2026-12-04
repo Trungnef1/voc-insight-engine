@@ -8,6 +8,7 @@ from pathlib import Path
 import sqlite3
 import uuid
 
+from .ai_client import analyze_with_ai_fallback
 from .counting import count_units, nps, theme_share
 from .rules import analyze_text, load_taxonomy
 from .schemas import SCHEMAS
@@ -89,6 +90,10 @@ class VocStore:
                     override_reason TEXT NOT NULL DEFAULT '',
                     override_by_role TEXT NOT NULL DEFAULT '',
                     override_at TEXT NOT NULL DEFAULT '',
+                    aspect_sentiments_json TEXT NOT NULL DEFAULT '{}',
+                    predicted_themes_json TEXT NOT NULL DEFAULT '[]',
+                    predicted_aspect_sentiments_json TEXT NOT NULL DEFAULT '{}',
+                    adjudication_status TEXT NOT NULL DEFAULT 'resolved',
                     FOREIGN KEY (batch_id) REFERENCES batches(batch_id)
                 );
 
@@ -125,6 +130,10 @@ class VocStore:
                     ("override_reason", "TEXT NOT NULL DEFAULT ''"),
                     ("override_by_role", "TEXT NOT NULL DEFAULT ''"),
                     ("override_at", "TEXT NOT NULL DEFAULT ''"),
+                    ("aspect_sentiments_json", "TEXT NOT NULL DEFAULT '{}'"),
+                    ("predicted_themes_json", "TEXT NOT NULL DEFAULT '[]'"),
+                    ("predicted_aspect_sentiments_json", "TEXT NOT NULL DEFAULT '{}'"),
+                    ("adjudication_status", "TEXT NOT NULL DEFAULT 'resolved'"),
                 ],
             )
             self._ensure_columns(
@@ -180,7 +189,7 @@ class VocStore:
             )
 
             for row in manifest.accepted_rows:
-                analysis = analyze_text(row.get("text") or "", config_dir=self.config_dir)
+                analysis = analyze_with_ai_fallback(row.get("text") or "", config_dir=self.config_dir)
                 conn.execute(
                     """
                     INSERT INTO items (
@@ -189,8 +198,9 @@ class VocStore:
                         customer_key, case_key, text, rating, access_label,
                         status, quarantine_reason, themes_json,
                         priority_flags_json, evidence_json, sentiment_hint,
-                        review_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        review_status, aspect_sentiments_json,
+                        predicted_themes_json, predicted_aspect_sentiments_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         batch_id,
@@ -213,6 +223,9 @@ class VocStore:
                         json.dumps(analysis["evidence"], ensure_ascii=False),
                         analysis["sentiment_hint"],
                         "pending",
+                        json.dumps(analysis.get("aspect_sentiments") or {}, ensure_ascii=False),
+                        json.dumps(analysis["themes"], ensure_ascii=False),
+                        json.dumps(analysis.get("aspect_sentiments") or {}, ensure_ascii=False),
                     ),
                 )
 
@@ -355,6 +368,10 @@ class VocStore:
             "override_reason": row["override_reason"],
             "override_by_role": row["override_by_role"],
             "override_at": row["override_at"],
+            "aspect_sentiments": json.loads(row["aspect_sentiments_json"] or "{}"),
+            "predicted_themes": json.loads(row["predicted_themes_json"] or "[]"),
+            "predicted_aspect_sentiments": json.loads(row["predicted_aspect_sentiments_json"] or "{}"),
+            "adjudication_status": row["adjudication_status"] or "resolved",
         }
 
     def list_items(
@@ -366,6 +383,8 @@ class VocStore:
         search=None,
         schema_name=None,
         role="admin",
+        abstention_only=False,
+        adjudication_status=None,
     ):
         query = "SELECT * FROM items WHERE 1=1"
         params = []
@@ -377,6 +396,9 @@ class VocStore:
         if review_status in {"pending", "approved", "rejected"}:
             query += " AND review_status = ?"
             params.append(review_status)
+        if adjudication_status in {"resolved", "unresolved"}:
+            query += " AND adjudication_status = ?"
+            params.append(adjudication_status)
         if schema_name and schema_name in SCHEMAS:
             query += " AND schema_name = ?"
             params.append(schema_name)
@@ -387,6 +409,8 @@ class VocStore:
 
         if priority_only:
             rows = [r for r in rows if r["priority_flags"]]
+        if abstention_only:
+            rows = [r for r in rows if not r["themes"]]
         if theme:
             rows = [r for r in rows if theme in r["themes"]]
         if search:
@@ -400,10 +424,20 @@ class VocStore:
             ]
         return rows
 
-    def update_themes(self, item_id, themes, sentiment_hint=None, reason="", role="admin"):
+    def update_themes(
+        self,
+        item_id,
+        themes,
+        sentiment_hint=None,
+        reason="",
+        role="admin",
+        aspect_sentiments=None,
+        adjudication_status=None,
+    ):
         if not isinstance(themes, list):
             raise ValueError("themes phải là danh sách.")
         cleaned = [str(t).strip() for t in themes if str(t).strip()]
+        valid_sentiments = {"negative", "positive", "mixed", "neutral"}
         override_reason = (reason or "").strip()
         override_role = (role or "admin").strip().lower()
         now = _utc_now()
@@ -415,19 +449,39 @@ class VocStore:
                 raise PermissionError("Vai trò hiện tại không có quyền chỉnh sửa bản ghi restricted.")
             next_sentiment = (
                 sentiment_hint.strip()
-                if isinstance(sentiment_hint, str) and sentiment_hint.strip() in {"negative", "positive", "mixed", "neutral"}
+                if isinstance(sentiment_hint, str) and sentiment_hint.strip() in valid_sentiments
                 else row["sentiment_hint"]
             )
+            existing_aspects = json.loads(row["aspect_sentiments_json"] or "{}")
+            next_aspects = {}
+            if isinstance(aspect_sentiments, dict):
+                for t in cleaned:
+                    val = str(aspect_sentiments.get(t) or existing_aspects.get(t) or next_sentiment).strip().lower()
+                    next_aspects[t] = val if val in valid_sentiments else next_sentiment
+            else:
+                for t in cleaned:
+                    next_aspects[t] = existing_aspects.get(t) or next_sentiment
+
+            next_adj = row["adjudication_status"] or "resolved"
+            if adjudication_status is not None:
+                adj_clean = str(adjudication_status).strip().lower()
+                if adj_clean not in {"resolved", "unresolved"}:
+                    raise ValueError(f"Trạng thái trọng tài không hợp lệ: {adjudication_status}")
+                next_adj = adj_clean
+
             conn.execute(
                 """
                 UPDATE items
-                SET themes_json = ?, sentiment_hint = ?,
+                SET themes_json = ?, sentiment_hint = ?, aspect_sentiments_json = ?,
+                    adjudication_status = ?,
                     override_reason = ?, override_by_role = ?, override_at = ?
                 WHERE id = ?
                 """,
                 (
                     json.dumps(cleaned, ensure_ascii=False),
                     next_sentiment,
+                    json.dumps(next_aspects, ensure_ascii=False),
+                    next_adj,
                     override_reason,
                     override_role,
                     now,
@@ -436,6 +490,70 @@ class VocStore:
             )
             updated = conn.execute("SELECT * FROM items WHERE id = ?", (int(item_id),)).fetchone()
         return self._serialize_item(updated)
+
+    def get_theme_evaluation(self, role="admin"):
+        """Compare initial predicted themes/aspects against human-edited labels (AT 01 / AT 02)."""
+        items = self.list_items(status="accepted", role=role)
+        taxonomy = load_taxonomy(self.config_dir)
+        theme_names = [t["theme_name"] for t in taxonomy] or [
+            "response_time",
+            "quotation_clarity",
+            "delivery_communication",
+            "product_documentation",
+            "service_coordination",
+            "reported_product_concern",
+        ]
+
+        per_theme = []
+        f1_values = []
+        for t in theme_names:
+            tp = fp = fn = pos_cnt = neg_cnt = 0
+            for item in items:
+                gold = set(item["themes"])
+                pred = set(item["predicted_themes"] or [])
+                if t in gold and t in pred:
+                    tp += 1
+                elif t in pred and t not in gold:
+                    fp += 1
+                elif t in gold and t not in pred:
+                    fn += 1
+                if t in gold:
+                    s = (item["aspect_sentiments"] or {}).get(t) or item["sentiment_hint"]
+                    if s == "positive":
+                        pos_cnt += 1
+                    elif s == "negative":
+                        neg_cnt += 1
+            support = tp + fn
+            prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+            rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+            f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+            if support > 0:
+                f1_values.append(f1)
+            per_theme.append({
+                "theme_name": t,
+                "tp": tp,
+                "fp": fp,
+                "fn": fn,
+                "support": support,
+                "precision": round(prec, 3),
+                "recall": round(rec, 3),
+                "f1": round(f1, 3),
+                "positive_count": pos_cnt,
+                "negative_count": neg_cnt,
+            })
+
+        macro_f1 = round(sum(f1_values) / len(f1_values), 3) if f1_values else 0.0
+        abstention_count = sum(1 for i in items if not i["themes"])
+        unresolved_count = sum(1 for i in items if i["adjudication_status"] == "unresolved")
+        overridden_count = sum(1 for i in items if i["override_at"])
+        return {
+            "evaluated_items": len(items),
+            "macro_f1": macro_f1,
+            "abstention_count": abstention_count,
+            "unresolved_count": unresolved_count,
+            "overridden_count": overridden_count,
+            "themes": per_theme,
+        }
 
     def update_review(self, item_id, review_status, review_note=""):
         if review_status not in {"pending", "approved", "rejected"}:

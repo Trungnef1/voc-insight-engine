@@ -10,10 +10,11 @@ function buildMarkdownReport(r) {
     "## Phân bổ chủ đề (đã áp dụng SEC 04)",
   ];
   for (const t of s.themes || []) {
+    const label = getThemeLabel(t.theme_name);
     if (t.suppressed) {
-      lines.push(`- ${t.theme_name}: [SUPPRESSED - ${t.suppression_reason}]`);
+      lines.push(`- ${label}: [ĐÃ ẨN - ${t.suppression_reason}]`);
     } else {
-      lines.push(`- ${t.theme_name}: ${t.count} (${t.share_pct}%)`);
+      lines.push(`- ${label}: ${t.count} (${t.share_pct}%)`);
     }
   }
   if (r.notes) {
@@ -45,10 +46,11 @@ function buildCsvReport(r) {
     ["kpi", "nps", s.nps === null ? "N/A" : s.nps, ""],
   ];
   for (const t of s.themes || []) {
+    const label = getThemeLabel(t.theme_name);
     if (t.suppressed) {
-      rows.push(["theme", t.theme_name, "[SUPPRESSED]", t.suppression_reason]);
+      rows.push(["theme", label, "[ĐÃ ẨN]", t.suppression_reason]);
     } else {
-      rows.push(["theme", t.theme_name, t.count, `${t.share_pct}%`]);
+      rows.push(["theme", label, t.count, `${t.share_pct}%`]);
     }
   }
   return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");

@@ -13,8 +13,8 @@
     <div class="page-header">
       <div>
         <div class="page-tag">[02 // CLASSIFICATION_AND_EVIDENCE]</div>
-        <h1>Phân loại khía cạnh, Cờ ưu tiên & Sửa nhãn có bằng chứng</h1>
-        <p class="subtitle">Mọi cờ ưu tiên (P01-P12) và chủ đề (T01-T06) đều highlight trực tiếp trên văn bản gốc; nhân viên có thể chỉnh nhãn thủ công.</p>
+        <h1>Phân loại khía cạnh, Cảm xúc theo chủ đề &amp; Bằng chứng</h1>
+        <p class="subtitle">Theo dõi độ phủ nhãn (AT 01), cảm xúc riêng từng chủ đề (AT 02), cờ ưu tiên (AT 03) và đánh dấu ca chưa chốt cần trọng tài.</p>
       </div>
     </div>
 
@@ -31,6 +31,11 @@
         </div>
 
         <div class="panel">
+          <h2>Đánh giá chất lượng (AT 01 / AT 02)</h2>
+          <div id="eval-summary-box" class="eval-box"></div>
+        </div>
+
+        <div class="panel">
           <h2>Ghi chú phân quyền (SEC 01)</h2>
           <p id="role-access-note" class="subtitle"></p>
         </div>
@@ -41,8 +46,10 @@
           <div class="tabs">
             <button class="tab active" data-filter="all">Tất cả hợp lệ</button>
             <button class="tab" data-filter="priority">Chỉ cờ ưu tiên</button>
+            <button class="tab" data-filter="abstention">Chưa gán chủ đề</button>
+            <button class="tab" data-filter="unresolved">Chưa chốt (Trọng tài)</button>
           </div>
-          <input id="search-input" class="search-input" type="search" placeholder="Tìm văn bản, record_id, customer...">
+          <input id="search-input" class="search-input" type="search" placeholder="Tìm văn bản, mã bản ghi, mã khách...">
         </div>
         <div id="classify-list" class="items-list"></div>
       </section>

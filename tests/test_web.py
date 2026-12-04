@@ -1,3 +1,4 @@
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import tempfile
 import threading
@@ -11,6 +12,8 @@ class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
+
+from voc.pii import mask_pii
 from voc.store import VocStore
 from voc.web.app import create_server
 
@@ -19,7 +22,12 @@ class WebAppTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self.tmp.name) / "test_voc.db"
-        self.store = VocStore(db_path=self.db_path)
+        self.config_dir = Path(self.tmp.name) / "configs"
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+        src_configs = Path(__file__).resolve().parents[1] / "configs"
+        for fname in ("priority_keywords.csv", "taxonomy_v0.1.csv"):
+            (self.config_dir / fname).write_text((src_configs / fname).read_text(encoding="utf-8"), encoding="utf-8")
+        self.store = VocStore(db_path=self.db_path, config_dir=self.config_dir)
         self.server = create_server(host="127.0.0.1", port=0, store=self.store)
         self.port = self.server.server_address[1]
         self.base_url = f"http://127.0.0.1:{self.port}"
@@ -52,6 +60,8 @@ class WebAppTests(unittest.TestCase):
             "/employee/measurement",
             "/employee/reports",
             "/employee/review",
+            "/employee/lexicon",
+            "/employee/compliance",
             "/customer",
         ]:
             with self.opener.open(f"{self.base_url}{route}") as resp:
@@ -71,7 +81,7 @@ class WebAppTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 302)
             self.assertEqual(ctx.exception.headers.get("Location"), target)
 
-        for asset in ["common.js", "app.js", "classification.js", "measurement.js", "reports.js", "review.js", "customer.js"]:
+        for asset in ["common.js", "app.js", "classification.js", "measurement.js", "reports.js", "review.js", "lexicon.js", "compliance.js", "customer.js", "header-bg.jpg"]:
             with self.opener.open(f"{self.base_url}/static/{asset}") as resp:
                 self.assertEqual(resp.status, 200)
 
@@ -250,6 +260,167 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(updated_action["status"], "completed")
         self.assertEqual(updated_action["outcome_note"], "Đã cập nhật SOP thông báo lịch giao trước 24h")
         self.assertTrue(updated_action["completed_at"])
+
+    def test_lexicon_get_save_and_live_test(self):
+        status, lex = self._request("GET", "/api/lexicon", role="analyst")
+        self.assertEqual(status, 200)
+        self.assertIn("response_time", lex["theme_keywords"])
+        self.assertGreater(len(lex["priority_rules"]), 0)
+
+        with self.assertRaises(HTTPError) as ctx:
+            self._request("POST", "/api/lexicon", lex, role="analyst")
+        self.assertEqual(ctx.exception.code, 403)
+
+        lex["theme_keywords"]["quotation_clarity"].append("hóa đơn vat")
+        status, saved = self._request("POST", "/api/lexicon", lex, role="admin")
+        self.assertEqual(status, 200)
+        self.assertIn("hóa đơn vat", saved["theme_keywords"]["quotation_clarity"])
+
+        status, analyzed = self._request(
+            "POST",
+            "/api/lexicon/test",
+            {"text": "Chưa nhận được hóa đơn VAT từ bộ phận kế toán."},
+            role="analyst",
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("quotation_clarity", analyzed["themes"])
+
+    def test_pii_masking_and_colab_ai_integration_with_fallback(self):
+        masked = mask_pii("Liên hệ anh Nam qua 0912 345 678 hoặc nam@songnhat.vn, CCCD 079123456789.")
+        self.assertNotIn("0912", masked)
+        self.assertNotIn("nam@songnhat.vn", masked)
+        self.assertNotIn("079123456789", masked)
+        self.assertIn("[PHONE]", masked)
+        self.assertIn("[EMAIL]", masked)
+        self.assertIn("[ID_NUM]", masked)
+
+        received_payloads = []
+
+        class MockColabHandler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):
+                return
+
+            def do_GET(self):
+                if self.path == "/health":
+                    raw = json.dumps({"status": "ok", "model": "mock-colab-qwen"}).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(raw)
+
+            def do_POST(self):
+                if self.path == "/analyze":
+                    length = int(self.headers.get("Content-Length", "0"))
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    received_payloads.append(body["text"])
+                    raw = json.dumps({
+                        "themes": ["quotation_clarity"],
+                        "sentiment_hint": "negative",
+                        "evidence_quotes": [
+                            {"theme": "quotation_clarity", "quote": "giấy tờ thanh toán chưa khớp"},
+                        ],
+                    }).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(raw)
+
+        mock_ai = HTTPServer(("127.0.0.1", 0), MockColabHandler)
+        mock_port = mock_ai.server_address[1]
+        threading.Thread(target=mock_ai.serve_forever, daemon=True).start()
+        try:
+            with self.assertRaises(HTTPError) as ctx:
+                self._request("POST", "/api/ai/config", {"enabled": True, "colab_url": f"http://127.0.0.1:{mock_port}"}, role="analyst")
+            self.assertEqual(ctx.exception.code, 403)
+
+            status, cfg = self._request(
+                "POST",
+                "/api/ai/config",
+                {"enabled": True, "colab_url": f"http://127.0.0.1:{mock_port}", "api_token": "secret1234"},
+                role="admin",
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(cfg["enabled"])
+            self.assertTrue(cfg["has_token"])
+
+            status, health = self._request("POST", "/api/ai/health", {}, role="admin")
+            self.assertEqual(status, 200)
+            self.assertTrue(health["ok"])
+
+            status, res = self._request(
+                "POST",
+                "/api/lexicon/test",
+                {"text": "Phần giấy tờ thanh toán chưa khớp, gọi 0912345678 giúp tôi."},
+                role="analyst",
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(res["ai_used"])
+            self.assertIn("quotation_clarity", res["themes"])
+            self.assertNotIn("0912345678", received_payloads[0])
+            self.assertIn("[PHONE]", received_payloads[0])
+        finally:
+            mock_ai.shutdown()
+            mock_ai.server_close()
+
+    def test_aspect_sentiments_abstention_adjudication_and_evaluation(self):
+        # 1. Ingest one item with no matching theme (abstention) and one mixed item
+        _, abs_res = self._request(
+            "POST",
+            "/api/intake/single",
+            {"schema": "service_case_feedback", "customer_key": "C301", "text": "Cần trao đổi thêm với quản lý."},
+        )
+        _, mix_res = self._request(
+            "POST",
+            "/api/intake/single",
+            {"schema": "service_case_feedback", "customer_key": "C302", "text": "Báo giá rõ ràng nhưng giao hàng trễ."},
+        )
+        abs_id = abs_res["created_items"][0]["id"]
+        mix_item = mix_res["created_items"][0]
+        self.assertEqual(mix_item["aspect_sentiments"]["quotation_clarity"], "positive")
+        self.assertEqual(mix_item["aspect_sentiments"]["delivery_communication"], "negative")
+
+        # 2. abstention_only filter returns the untagged item
+        _, abstentions = self._request("GET", "/api/items?status=accepted&abstention_only=true")
+        self.assertEqual([i["id"] for i in abstentions["items"]], [abs_id])
+
+        # 3. Reviewer updates aspect sentiments and marks item as unresolved (adjudication)
+        status, updated = self._request(
+            "POST",
+            f"/api/items/{abs_id}/themes",
+            {
+                "themes": ["service_coordination"],
+                "aspect_sentiments": {"service_coordination": "neutral"},
+                "sentiment_hint": "neutral",
+                "reason": "Cần xác nhận lại lịch hẹn",
+                "adjudication_status": "unresolved",
+            },
+            role="reviewer",
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["adjudication_status"], "unresolved")
+        self.assertEqual(updated["aspect_sentiments"]["service_coordination"], "neutral")
+        self.assertEqual(updated["predicted_themes"], [])
+
+        _, unresolved = self._request("GET", "/api/items?status=accepted&adjudication_status=unresolved")
+        self.assertEqual([i["id"] for i in unresolved["items"]], [abs_id])
+
+        # 4. Evaluation endpoint reports macro_f1, abstention_count, unresolved_count
+        status, ev = self._request("GET", "/api/evaluation")
+        self.assertEqual(status, 200)
+        self.assertEqual(ev["evaluated_items"], 2)
+        self.assertEqual(ev["abstention_count"], 0)
+        self.assertEqual(ev["unresolved_count"], 1)
+        self.assertEqual(ev["overridden_count"], 1)
+        self.assertGreater(ev["macro_f1"], 0.0)
+
+    def test_compliance_mapping_api(self):
+        status, data = self._request("GET", "/api/compliance")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(data["summary"]["total"], 40)
+        self.assertGreater(data["summary"]["done"], 0)
+        req_ids = {item["req_id"] for item in data["items"]}
+        self.assertIn("AT 01", req_ids)
+        self.assertIn("SEC 04", req_ids)
 
 
 if __name__ == "__main__":

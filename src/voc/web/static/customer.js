@@ -1,37 +1,7 @@
 const customerState = {
   schema: "service_case_feedback",
   rating: "",
-};
-
-const PRESETS = {
-  safety: {
-    schema: "service_case_feedback",
-    customer_key: "C201",
-    case_key: "CASE-SAFE-01",
-    rating: "",
-    text: "Motor MTR-100 bị nóng bất thường, có mùi khét khi chạy. Đề nghị kỹ thuật kiểm tra gấp trước khi phải dừng sản xuất.",
-  },
-  delivery: {
-    schema: "service_case_feedback",
-    customer_key: "C202",
-    case_key: "CASE-DEL-09",
-    rating: "",
-    text: "Báo giá rõ ràng nhưng giao hàng trễ, không ai báo trước và gửi yêu cầu 3 ngày rồi chưa ai trả lời.",
-  },
-  survey: {
-    schema: "survey_response",
-    customer_key: "C203",
-    case_key: "",
-    rating: "9",
-    text: "Kỹ thuật viên hẹn lịch đúng giờ, tài liệu hướng dẫn đầy đủ và dễ hiểu.",
-  },
-  quarantine: {
-    schema: "service_case_feedback",
-    customer_key: "C204",
-    case_key: "CASE-EMPTY-01",
-    rating: "",
-    text: "",
-  },
+  history: [],
 };
 
 function setMode(schema) {
@@ -39,9 +9,10 @@ function setMode(schema) {
   document.querySelectorAll("[data-mode]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.mode === schema);
   });
-  const ratingGroup = document.getElementById("survey-rating-group");
-  ratingGroup.classList.toggle("hidden", schema !== "survey_response");
-  if (schema !== "survey_response") {
+  const isSurvey = schema === "survey_response";
+  document.getElementById("survey-rating-group").classList.toggle("hidden", !isSurvey);
+  document.getElementById("case-extra-group").classList.toggle("hidden", isSurvey);
+  if (!isSurvey) {
     setRating("");
   }
 }
@@ -68,148 +39,66 @@ function initRatingPicker() {
   });
 }
 
-function renderFlowTrace(intakeRes, summary) {
-  const item = (intakeRes.created_items && intakeRes.created_items[0]) || null;
-  if (!item) return;
-
-  const isQ = item.status === "quarantined";
-  const hasPriority = item.priority_flags && item.priority_flags.length > 0;
-
-  const step1 = `
-    <div class="flow-step step-ok">
-      <div class="flow-step-header">
-        <span class="flow-step-title">Bước 1: Tiếp nhận từ Cổng khách hàng (Intake API)</span>
-        <span class="badge badge-status-approved">Đã nhận</span>
-      </div>
-      <div class="flow-step-body">
-        Batch: <strong>${escapeHtml(intakeRes.batch_id)}</strong> |
-        Record: <strong>${escapeHtml(item.record_id)}</strong> |
-        Schema: <strong>${escapeHtml(item.schema_name)}</strong> |
-        Customer: <strong>${escapeHtml(item.customer_key || "unknown")}</strong> |
-        Case: <strong>${escapeHtml(item.case_key || "unknown")}</strong>
-      </div>
-    </div>
-  `;
-
-  const step2 = isQ
-    ? `
-      <div class="flow-step step-quarantine">
-        <div class="flow-step-header">
-          <span class="flow-step-title">Bước 2: Kiểm soát chất lượng & Cách ly (validator.py)</span>
-          <span class="badge badge-quarantine">Cách ly (Quarantined)</span>
-        </div>
-        <div class="flow-step-body">
-          Bản ghi bị chặn lại vì lý do: <strong>${escapeHtml(item.quarantine_reason)}</strong>.
-          Đối soát manifest: nhận ${intakeRes.manifest.received} = hợp lệ ${intakeRes.manifest.accepted} + cách ly ${intakeRes.manifest.quarantined} + trùng ${intakeRes.manifest.duplicate_retries}.
-        </div>
-      </div>
-    `
-    : `
-      <div class="flow-step step-ok">
-        <div class="flow-step-header">
-          <span class="flow-step-title">Bước 2: Kiểm soát chất lượng & Cách ly (validator.py)</span>
-          <span class="badge badge-status-approved">Hợp lệ (Accepted)</span>
-        </div>
-        <div class="flow-step-body">
-          Đạt đầy đủ kiểm tra schema, độ dài văn bản và vai trò tác giả. Đối soát manifest: <strong>${intakeRes.reconciled ? "Khớp 100%" : "Lỗi"}</strong>.
-        </div>
-      </div>
-    `;
-
-  let step3Body = "";
-  let step3Cls = "step-ok";
-  let step3Badge = '<span class="badge badge-status-approved">Đã trích dẫn</span>';
-  if (isQ) {
-    step3Cls = "step-quarantine";
-    step3Badge = '<span class="badge badge-quarantine">Bỏ qua phân tích</span>';
-    step3Body = "Bản ghi đang ở hàng cách ly nên không đưa vào phân loại hay thống kê.";
-  } else {
-    if (hasPriority) {
-      step3Cls = "step-warn";
-      step3Badge = `<span class="badge badge-priority">Cảnh báo ưu tiên (${item.priority_flags.length} luật)</span>`;
-    }
-    const flagsHtml = item.priority_flags
-      .map((f) => `<span class="badge badge-priority">${escapeHtml(f.rule_id)} ${escapeHtml(f.group)}: ${escapeHtml(f.keyword)}</span>`)
-      .join(" ");
-    const themesHtml = item.themes.length
-      ? item.themes.map((t) => `<span class="badge badge-theme">${escapeHtml(t)}</span>`).join(" ")
-      : '<span class="badge badge-status-pending">Chưa khớp chủ đề nào</span>';
-
-    step3Body = `
-      <div class="item-text" style="margin-top: 6px;">${highlightText(item.text, item.evidence)}</div>
-      <div class="badge-row">${flagsHtml} ${themesHtml} <span class="badge badge-status-pending">Gợi ý cảm xúc: ${escapeHtml(item.sentiment_hint)}</span></div>
-    `;
+function renderSubmittedHistory() {
+  const container = document.getElementById("submitted-history");
+  if (!customerState.history.length) {
+    container.innerHTML = '<div class="empty-state">Chưa có phản hồi nào được gửi.</div>';
+    return;
   }
+  container.innerHTML = customerState.history.map((entry) => `
+    <article class="item-card">
+      <div class="item-meta">
+        <strong>${escapeHtml(entry.record_id)}</strong>
+        <span>${escapeHtml(entry.time)}</span>
+      </div>
+      <div class="badge-row">
+        <span class="badge">${entry.schema === "survey_response" ? "Khảo sát NPS" : "Phiếu hỗ trợ"}</span>
+        ${entry.rating !== "" ? `<span class="badge badge-theme">Điểm: ${escapeHtml(entry.rating)}/10</span>` : ""}
+      </div>
+      <div class="item-text" style="margin-bottom:0;">${escapeHtml(entry.text)}</div>
+    </article>
+  `).join("");
+}
 
-  const step3 = `
-    <div class="flow-step ${step3Cls}">
-      <div class="flow-step-header">
-        <span class="flow-step-title">Bước 3: Cờ ưu tiên & Trích dẫn bằng chứng (rules.py)</span>
-        ${step3Badge}
-      </div>
-      <div class="flow-step-body">${step3Body}</div>
-    </div>
-  `;
-
-  const step4 = `
-    <div class="flow-step step-ok">
-      <div class="flow-step-header">
-        <span class="flow-step-title">Bước 4: Đếm xác định toàn hệ thống (counting.py)</span>
-        <span class="badge badge-status-approved">Đã cập nhật</span>
-      </div>
-      <div class="flow-step-body">
-        Items hợp lệ: <strong>${summary.units.items}</strong> |
-        Cases: <strong>${summary.units.cases}</strong> |
-        Customers định danh: <strong>${summary.units.known_customers}</strong> |
-        Cờ ưu tiên: <strong>${summary.priority_count}</strong> |
-        NPS (chỉ từ rating thật): <strong>${summary.nps === null ? "N/A" : summary.nps}</strong>
-      </div>
-    </div>
-  `;
-
-  const step5 = `
-    <div class="flow-step ${isQ ? "step-quarantine" : "step-ok"}">
-      <div class="flow-step-header">
-        <span class="flow-step-title">Bước 5: Hàng đợi nhân viên duyệt (Human-in-the-loop)</span>
-        <span class="badge badge-status-pending">${isQ ? "Nằm ở tab Cách ly" : "Trạng thái: pending"}</span>
-      </div>
-      <div class="flow-step-body">
-        ${isQ
-          ? "Nhân viên cần mở tab Cách ly (Quarantine) trong Không gian nhân viên để kiểm tra dữ liệu lỗi."
-          : `Bản ghi <strong>${escapeHtml(item.record_id)}</strong> đang chờ nhân viên SongNhat xem bằng chứng trích dẫn và bấm <strong>Duyệt / Từ chối</strong>. Hệ thống không tự gửi phản hồi lại cho khách hàng.`}
-      </div>
-    </div>
-  `;
-
-  document.getElementById("flow-steps").innerHTML = step1 + step2 + step3 + step4 + step5;
+function deriveCustomerKey(rawKey, rawName) {
+  const cleanKey = (rawKey || "").trim();
+  if (cleanKey) return cleanKey;
+  const cleanName = (rawName || "").trim();
+  if (!cleanName) return "";
+  let hash = 0;
+  for (let i = 0; i < cleanName.length; i++) {
+    hash = ((hash << 5) - hash + cleanName.charCodeAt(i)) | 0;
+  }
+  return `CUST-${Math.abs(hash).toString(36).toUpperCase().slice(0, 6)}`;
 }
 
 document.querySelectorAll("[data-mode]").forEach((btn) => {
   btn.addEventListener("click", () => setMode(btn.dataset.mode));
 });
 
-document.querySelectorAll("[data-preset]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const p = PRESETS[btn.dataset.preset];
-    if (!p) return;
-    setMode(p.schema);
-    document.getElementById("c-customer").value = p.customer_key;
-    document.getElementById("c-case").value = p.case_key;
-    document.getElementById("c-text").value = p.text;
-    setRating(p.rating);
-  });
-});
-
 document.getElementById("customer-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const textVal = document.getElementById("c-text").value.trim();
+  if (!textVal && (customerState.schema !== "survey_response" || customerState.rating === "")) {
+    showToast("Vui lòng nhập nội dung phản hồi.", true);
+    return;
+  }
+
+  const customerKey = deriveCustomerKey(
+    document.getElementById("c-customer").value,
+    document.getElementById("c-name").value
+  );
+
   const payload = {
     schema: customerState.schema,
-    customer_key: document.getElementById("c-customer").value,
-    case_key: document.getElementById("c-case").value,
+    customer_key: customerKey,
+    case_key: document.getElementById("c-case").value.trim(),
     author_role: "customer",
-    channel: "customer_portal",
+    channel: document.getElementById("c-channel").value,
+    product_id: document.getElementById("c-product").value.trim(),
+    site: document.getElementById("c-site").value.trim(),
     rating: customerState.schema === "survey_response" ? customerState.rating : "",
-    text: document.getElementById("c-text").value,
+    text: textVal,
   };
 
   try {
@@ -221,16 +110,29 @@ document.getElementById("customer-form").addEventListener("submit", async (e) =>
     const intakeData = await res.json();
     if (!res.ok) throw new Error(intakeData.error || "Gửi phản hồi thất bại.");
 
-    const sumRes = await fetch("/api/summary");
-    const summaryData = await sumRes.json();
-
     const item = intakeData.created_items && intakeData.created_items[0];
+    const trackingId = item ? item.record_id : intakeData.batch_id;
     const receipt = document.getElementById("customer-receipt");
-    receipt.innerHTML = `<strong>Phía khách hàng nhận được:</strong> Cảm ơn quý khách đã gửi phản hồi. Mã tiếp nhận của quý khách là <strong>${escapeHtml(item ? item.record_id : intakeData.batch_id)}</strong>.`;
+    receipt.innerHTML = `
+      <strong>Đã tiếp nhận phản hồi thành công</strong><br>
+      Mã theo dõi của Quý khách: <span class="mono">${escapeHtml(trackingId)}</span>.
+      Cảm ơn Quý khách đã gửi ý kiến tới SongNhat Việt Nam.
+    `;
     receipt.classList.remove("hidden");
 
-    renderFlowTrace(intakeData, summaryData);
-    showToast("Đã gửi phản hồi từ Cổng khách hàng và cập nhật luồng xử lý VoC.");
+    customerState.history.unshift({
+      record_id: trackingId,
+      schema: customerState.schema,
+      rating: payload.rating,
+      text: textVal || `(Đánh giá ${payload.rating}/10)`,
+      time: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+    });
+    renderSubmittedHistory();
+
+    document.getElementById("c-text").value = "";
+    document.getElementById("c-case").value = "";
+    setRating("");
+    showToast(`Cảm ơn Quý khách! Mã tiếp nhận: ${trackingId}`);
   } catch (err) {
     showToast(err.message, true);
   }
@@ -238,3 +140,4 @@ document.getElementById("customer-form").addEventListener("submit", async (e) =>
 
 mountCustomerTopbar();
 initRatingPicker();
+renderSubmittedHistory();

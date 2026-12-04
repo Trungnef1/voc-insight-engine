@@ -45,6 +45,14 @@ class RulesTests(unittest.TestCase):
         result = analyze_text("Máy chạy ổn định, không có vấn đề gì.")
         self.assertEqual(result["priority_flags"], [])
 
+    def test_aspect_sentiments_for_mixed_feedback(self):
+        text = "Báo giá rõ ràng lắm nhưng giao hàng trễ quá."
+        result = analyze_text(text)
+        self.assertIn("quotation_clarity", result["themes"])
+        self.assertIn("delivery_communication", result["themes"])
+        self.assertEqual(result["aspect_sentiments"]["quotation_clarity"], "positive")
+        self.assertEqual(result["aspect_sentiments"]["delivery_communication"], "negative")
+
 
 if __name__ == "__main__":
     unittest.main()

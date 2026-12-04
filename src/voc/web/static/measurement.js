@@ -23,7 +23,7 @@ async function refreshMeasurement() {
         : `<span class="badge badge-status-approved">OK</span>`;
       return `
         <tr>
-          <td class="mono">${escapeHtml(t.theme_name)}</td>
+          <td>${escapeHtml(getThemeLabel(t.theme_name))}</td>
           <td class="mono">${hide ? "[HIDDEN]" : t.count}</td>
           <td class="mono">${hide ? "[HIDDEN]" : (t.share_pct === null ? "N/A" : `${t.share_pct}%`)}</td>
           <td class="mono">${hide ? "< 5 / COMP" : t.distinct_customers}</td>

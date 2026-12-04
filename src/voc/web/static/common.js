@@ -7,6 +7,30 @@ const ALL_THEMES = [
   "reported_product_concern",
 ];
 
+const THEME_LABELS = {
+  response_time: "Thời gian phản hồi",
+  quotation_clarity: "Rõ ràng báo giá",
+  delivery_communication: "Thông tin giao hàng",
+  product_documentation: "Tài liệu sản phẩm",
+  service_coordination: "Phối hợp dịch vụ",
+  reported_product_concern: "Vấn đề sản phẩm",
+};
+
+const SENTIMENT_LABELS = {
+  negative: "Tiêu cực",
+  positive: "Tích cực",
+  mixed: "Hỗn hợp",
+  neutral: "Trung lập",
+};
+
+function getThemeLabel(key) {
+  return THEME_LABELS[key] || key || "";
+}
+
+function getSentimentLabel(key) {
+  return SENTIMENT_LABELS[key] || key || "";
+}
+
 function getActiveRole() {
   const saved = localStorage.getItem("voc_role");
   return ["analyst", "reviewer", "admin"].includes(saved) ? saved : "admin";
@@ -95,6 +119,8 @@ function mountTopbar(activeKey, onRoleChange) {
     { key: "measurement", href: "/employee/measurement", label: "03_MEASURE" },
     { key: "reports", href: "/employee/reports", label: "04_REPORTS" },
     { key: "review", href: "/employee/review", label: "05_REVIEW" },
+    { key: "lexicon", href: "/employee/lexicon", label: "06_LEXICON" },
+    { key: "compliance", href: "/employee/compliance", label: "07_RFP_MAP" },
     { key: "customer", href: "/customer", label: "CUSTOMER_PORTAL", extra: "nav-sim" },
   ];
 
@@ -144,15 +170,11 @@ function mountCustomerTopbar() {
   if (!header) return;
 
   header.innerHTML = `
-    <a class="brand brand-link" href="/">
-      <div class="brand-title">VOC_PORTAL // CUSTOMER</div>
-      <div class="brand-sub">SONGNHAT FEEDBACK &amp; FLOW TRACER</div>
-    </a>
-    <nav class="nav-links">
-      <a class="nav-link" href="/">PORTAL</a>
-      <a class="nav-link active nav-sim" href="/customer">CUSTOMER_PORTAL</a>
-      <a class="nav-link" href="/employee">EMPLOYEE_WORKSPACE</a>
-    </nav>
+    <div class="brand">
+      <div class="brand-title">SONGNHAT VIETNAM // CUSTOMER CARE</div>
+      <div class="brand-sub">CỔNG TIẾP NHẬN Ý KIẾN &amp; HỖ TRỢ KHÁCH HÀNG</div>
+    </div>
+    <div class="customer-topbar-badge">KÊNH TIẾP NHẬN CHÍNH THỨC</div>
   `;
 }
 

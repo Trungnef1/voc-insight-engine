@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>07_RFP_MAP // Đối Chiếu Yêu Cầu Dự Án</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header id="app-topbar" class="topbar"></header>
+
+  <main class="container">
+    <div class="page-header">
+      <div>
+        <div class="page-tag">[07 // RFP_COMPLIANCE_MAPPING]</div>
+        <h1>Bảng Đối Chiếu Tiến Độ &amp; Ánh Xạ Tài Liệu RFP</h1>
+        <p class="subtitle">Theo dõi từng yêu cầu (DAT / ANL / INS / SEC / AT / DEL), ánh xạ thẳng tới file mã nguồn, màn hình kiểm chứng và mở trực tiếp tài liệu RFP HTML.</p>
+      </div>
+      <div class="topbar-actions">
+        <a id="btn-open-rfp" href="/rfp" target="_blank" rel="noopener" class="btn btn-primary">Mở toàn văn bản RFP HTML</a>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Tổng yêu cầu</span>
+        <strong id="c-total" class="kpi-value">0</strong>
+        <span class="kpi-sub">Từ compliance-matrix.csv</span>
+      </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">Đã hoàn thành</span>
+        <strong id="c-done" class="kpi-value" style="color: var(--green);">0</strong>
+        <span class="kpi-sub">Có code &amp; kiểm chứng</span>
+      </div>
+      <div class="kpi-card kpi-warn kpi-static">
+        <span class="kpi-label">Đang thi công (Một phần)</span>
+        <strong id="c-partial" class="kpi-value">0</strong>
+        <span class="kpi-sub">Cần hoàn thiện thêm</span>
+      </div>
+      <div class="kpi-card kpi-quarantine kpi-static">
+        <span class="kpi-label">Chưa làm</span>
+        <strong id="c-pending" class="kpi-value">0</strong>
+        <span class="kpi-sub">Chờ triển khai</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <div class="tabs">
+          <button class="tab active" data-cstatus="all">Tất cả</button>
+          <button class="tab" data-cstatus="done">Đã xong</button>
+          <button class="tab" data-cstatus="partial">Một phần</button>
+          <button class="tab" data-cstatus="pending">Chưa làm</button>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <select id="c-group-filter">
+            <option value="all">Tất cả nhóm</option>
+            <option value="DAT">DAT (Dữ liệu)</option>
+            <option value="ANL">ANL (Phân tích)</option>
+            <option value="INS">INS (Báo cáo &amp; Hành động)</option>
+            <option value="SEC">SEC (Bảo mật)</option>
+            <option value="AT">AT (Nghiệm thu)</option>
+            <option value="DEL">DEL (Bàn giao)</option>
+          </select>
+          <input id="c-search" class="search-input" type="search" placeholder="Tìm mã (VD: AT 01), từ khóa, tên file...">
+        </div>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Mã</th>
+              <th>Yêu cầu RFP</th>
+              <th>Trạng thái</th>
+              <th>File mã nguồn &amp; Ghi chú thi công</th>
+              <th>Đối chiếu nhanh</th>
+            </tr>
+          </thead>
+          <tbody id="compliance-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/common.js"></script>
+  <script src="/static/compliance.js"></script>
+</body>
+</html>

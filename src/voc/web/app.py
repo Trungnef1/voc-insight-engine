@@ -7,10 +7,27 @@ import argparse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 from pathlib import Path
 import socket
 from urllib.parse import parse_qs, urlparse
 
+from ..ai_client import (
+    analyze_with_ai_fallback,
+    check_colab_health,
+    load_ai_config,
+    public_ai_config,
+    save_ai_config,
+)
+from ..compliance import DEFAULT_RFP_HTML_PATH, get_compliance_report
+from ..rules import (
+    analyze_text,
+    load_keyword_library,
+    load_priority_rules,
+    load_taxonomy,
+    save_keyword_library,
+    save_priority_rules,
+)
 from ..store import VALID_ROLES, VocStore
 
 
@@ -31,6 +48,10 @@ PAGE_ROUTES = {
     "/employee/reports.html": "reports.html",
     "/employee/review": "review.html",
     "/employee/review.html": "review.html",
+    "/employee/lexicon": "lexicon.html",
+    "/employee/lexicon.html": "lexicon.html",
+    "/employee/compliance": "compliance.html",
+    "/employee/compliance.html": "compliance.html",
     "/customer": "customer.html",
     "/customer/": "customer.html",
     "/customer.html": "customer.html",
@@ -51,6 +72,9 @@ CONTENT_TYPES = {
     ".css": "text/css; charset=utf-8",
     ".js": "application/javascript; charset=utf-8",
     ".json": "application/json; charset=utf-8",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
 }
 
 
@@ -162,6 +186,13 @@ def make_handler(store):
                 self._send_file(STATIC_DIR / PAGE_ROUTES[path])
                 return
 
+            if path == "/rfp":
+                if DEFAULT_RFP_HTML_PATH.exists():
+                    self._send_file(DEFAULT_RFP_HTML_PATH)
+                else:
+                    self._send_json(HTTPStatus.NOT_FOUND, {"error": "Không tìm thấy tệp RFP HTML trên máy chủ."})
+                return
+
             if path.startswith("/static/"):
                 rel = path[len("/static/"):]
                 candidate = (STATIC_DIR / rel).resolve()
@@ -184,6 +215,8 @@ def make_handler(store):
                     schema_name = (query.get("schema") or [None])[0]
                     search = (query.get("search") or [None])[0]
                     priority_only = (query.get("priority_only") or ["false"])[0].lower() == "true"
+                    abstention_only = (query.get("abstention_only") or ["false"])[0].lower() == "true"
+                    adjudication_status = (query.get("adjudication_status") or [None])[0]
                     items = store.list_items(
                         status=status,
                         theme=theme,
@@ -192,8 +225,14 @@ def make_handler(store):
                         search=search,
                         schema_name=schema_name,
                         role=role,
+                        abstention_only=abstention_only,
+                        adjudication_status=adjudication_status,
                     )
                     self._send_json(HTTPStatus.OK, {"items": items, "count": len(items), "role": role})
+                    return
+
+                if path == "/api/evaluation":
+                    self._send_json(HTTPStatus.OK, store.get_theme_evaluation(role=role))
                     return
 
                 if path == "/api/reports":
@@ -202,6 +241,78 @@ def make_handler(store):
 
                 if path == "/api/actions":
                     self._send_json(HTTPStatus.OK, {"actions": store.list_actions()})
+                    return
+
+                if path == "/api/lexicon":
+                    library = load_keyword_library(store.config_dir)
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "priority_rules": load_priority_rules(store.config_dir),
+                            "theme_keywords": library["theme_keywords"],
+                            "negative_hints": library["negative_hints"],
+                            "positive_hints": library["positive_hints"],
+                            "taxonomy": load_taxonomy(store.config_dir),
+                        },
+                    )
+                    return
+
+                if path == "/api/ai/config":
+                    self._send_json(HTTPStatus.OK, public_ai_config(load_ai_config(store.config_dir)))
+                    return
+
+                if path == "/api/compliance":
+                    self._send_json(HTTPStatus.OK, get_compliance_report())
+                    return
+
+                if path == "/api/lexicon":
+                    if role not in {"reviewer", "admin"}:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được cập nhật thư viện từ ngữ."})
+                        return
+                    body = self._read_json()
+                    saved_rules = (
+                        save_priority_rules(body["priority_rules"], store.config_dir)
+                        if "priority_rules" in body
+                        else load_priority_rules(store.config_dir)
+                    )
+                    saved_lib = save_keyword_library(body, store.config_dir)
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "priority_rules": saved_rules,
+                            "theme_keywords": saved_lib["theme_keywords"],
+                            "negative_hints": saved_lib["negative_hints"],
+                            "positive_hints": saved_lib["positive_hints"],
+                        },
+                    )
+                    return
+
+                if path == "/api/lexicon/test":
+                    body = self._read_json()
+                    use_ai = bool(body.get("use_ai", True))
+                    result = analyze_with_ai_fallback(
+                        body.get("text") or "",
+                        config_dir=store.config_dir,
+                        use_ai=use_ai,
+                    )
+                    self._send_json(HTTPStatus.OK, result)
+                    return
+
+                if path == "/api/ai/config":
+                    if role not in {"reviewer", "admin"}:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được cấu hình kết nối AI."})
+                        return
+                    body = self._read_json()
+                    saved_cfg = save_ai_config(body, store.config_dir)
+                    self._send_json(HTTPStatus.OK, public_ai_config(saved_cfg))
+                    return
+
+                if path == "/api/ai/health":
+                    try:
+                        health = check_colab_health(store.config_dir)
+                        self._send_json(HTTPStatus.OK, {"ok": True, "remote": health})
+                    except Exception as exc:
+                        self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "error": f"Không kết nối được Colab Pro: {exc}"})
                     return
 
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Không tìm thấy đường dẫn: {path}"})
@@ -278,6 +389,8 @@ def make_handler(store):
                             body.get("sentiment_hint"),
                             reason=body.get("reason") or "",
                             role=role,
+                            aspect_sentiments=body.get("aspect_sentiments"),
+                            adjudication_status=body.get("adjudication_status"),
                         )
                         self._send_json(HTTPStatus.OK, updated)
                         return
@@ -335,6 +448,56 @@ def make_handler(store):
                         self._send_json(HTTPStatus.OK, updated)
                         return
 
+                if path == "/api/lexicon":
+                    if role not in {"reviewer", "admin"}:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được cập nhật thư viện từ ngữ."})
+                        return
+                    body = self._read_json()
+                    saved_rules = (
+                        save_priority_rules(body["priority_rules"], store.config_dir)
+                        if "priority_rules" in body
+                        else load_priority_rules(store.config_dir)
+                    )
+                    saved_lib = save_keyword_library(body, store.config_dir)
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "priority_rules": saved_rules,
+                            "theme_keywords": saved_lib["theme_keywords"],
+                            "negative_hints": saved_lib["negative_hints"],
+                            "positive_hints": saved_lib["positive_hints"],
+                        },
+                    )
+                    return
+
+                if path == "/api/lexicon/test":
+                    body = self._read_json()
+                    use_ai = bool(body.get("use_ai", True))
+                    result = analyze_with_ai_fallback(
+                        body.get("text") or "",
+                        config_dir=store.config_dir,
+                        use_ai=use_ai,
+                    )
+                    self._send_json(HTTPStatus.OK, result)
+                    return
+
+                if path == "/api/ai/config":
+                    if role not in {"reviewer", "admin"}:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được cấu hình kết nối AI."})
+                        return
+                    body = self._read_json()
+                    saved_cfg = save_ai_config(body, store.config_dir)
+                    self._send_json(HTTPStatus.OK, public_ai_config(saved_cfg))
+                    return
+
+                if path == "/api/ai/health":
+                    try:
+                        health = check_colab_health(store.config_dir)
+                        self._send_json(HTTPStatus.OK, {"ok": True, "remote": health})
+                    except Exception as exc:
+                        self._send_json(HTTPStatus.BAD_GATEWAY, {"ok": False, "error": f"Không kết nối được Colab Pro: {exc}"})
+                    return
+
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Không tìm thấy đường dẫn: {path}"})
             except PermissionError as exc:
                 self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
@@ -349,7 +512,7 @@ def make_handler(store):
 
 
 class _ExclusiveThreadingHTTPServer(ThreadingHTTPServer):
-    allow_reuse_address = False
+    allow_reuse_address = not hasattr(socket, "SO_EXCLUSIVEADDRUSE")
 
     def server_bind(self):
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
@@ -364,9 +527,11 @@ def create_server(host="127.0.0.1", port=8000, store=None):
 
 
 def main(argv=None):
+    default_host = "0.0.0.0" if "PORT" in os.environ else "127.0.0.1"
+    default_port = int(os.environ.get("PORT", "8000"))
     parser = argparse.ArgumentParser(description="VoC Insight Workspace Web Server")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--host", default=default_host)
+    parser.add_argument("--port", type=int, default=default_port)
     args = parser.parse_args(argv)
 
     server = create_server(host=args.host, port=args.port)

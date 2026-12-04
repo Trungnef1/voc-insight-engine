@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: songnhat-voc-workspace
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: python -m voc.web.app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHONPATH
+        value: src
+      - key: PYTHON_VERSION
+        value: 3.11.11
