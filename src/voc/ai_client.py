@@ -5,8 +5,9 @@ from pathlib import Path
 import urllib.error
 import urllib.request
 
+from .intake_controls import MAX_PASS_INPUT_TOKENS, estimate_tokens
 from .pii import mask_pii
-from .rules import DEFAULT_CONFIG_DIR, THEME_KEYWORDS, analyze_text
+from .rules import DEFAULT_CONFIG_DIR, THEME_KEYWORDS, analyze_text, load_taxonomy
 
 
 def _config_path(config_dir=None):
@@ -104,12 +105,24 @@ def _call_colab_analyze(masked_text, cfg):
 
 
 def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
-    """Run deterministic rules first, then enrich with Colab Pro AI if enabled."""
+    """Run deterministic rules first, then enrich with Colab Pro AI if enabled.
+
+    DAT 03: If estimated tokens exceed MAX_PASS_INPUT_TOKENS (4,000), hold model
+    analysis while preserving deterministic priority scan and rule baseline.
+    """
     base = analyze_text(text, config_dir=config_dir)
     base["ai_used"] = False
     base["ai_error"] = ""
+    base["ai_held_reason"] = ""
+    base["token_estimate"] = estimate_tokens(text)
 
     if not use_ai or not (text or "").strip():
+        return base
+
+    if base["token_estimate"] > MAX_PASS_INPUT_TOKENS:
+        base["ai_held_reason"] = "token_limit_exceeded"
+        base["needs_review"] = True
+        base["needs_review_reason"] = base.get("needs_review_reason") or "token_limit_exceeded"
         return base
 
     cfg = load_ai_config(config_dir)
@@ -119,7 +132,8 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
     try:
         masked = mask_pii(text)
         ai_res = _call_colab_analyze(masked, cfg)
-        valid_themes = set(THEME_KEYWORDS.keys())
+        taxonomy = load_taxonomy(config_dir)
+        valid_themes = {t["theme_name"] for t in taxonomy} if taxonomy else set(THEME_KEYWORDS.keys())
 
         ai_themes = [t for t in (ai_res.get("themes") or []) if t in valid_themes]
         merged_themes = list(base["themes"])

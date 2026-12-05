@@ -197,11 +197,26 @@ def _dedupe_words(words):
     return out
 
 
+MAX_TAXONOMY_THEMES = 12
+MAX_THEMES_BEFORE_REVIEW = 5
+
+NEGATION_CUES = {"không", "chưa", "chẳng", "chả", "ko", "k", "hết", "khong", "chua", "chang"}
+SELF_NEGATED_PREFIXES = ("không ", "chưa ", "khong ", "chua ")
+
+
+def _valid_theme_names(config_dir=None):
+    taxonomy = load_taxonomy(config_dir)
+    if taxonomy:
+        return [t["theme_name"] for t in taxonomy[:MAX_TAXONOMY_THEMES]]
+    return list(THEME_KEYWORDS.keys())
+
+
 def load_keyword_library(config_dir=None):
     base = Path(config_dir) if config_dir else DEFAULT_CONFIG_DIR
     path = base / "keyword_library.json"
+    allowed = _valid_theme_names(config_dir)
     defaults = {
-        "theme_keywords": {k: list(v) for k, v in THEME_KEYWORDS.items()},
+        "theme_keywords": {k: list(THEME_KEYWORDS.get(k, [])) for k in allowed},
         "negative_hints": list(NEGATIVE_HINTS),
         "positive_hints": list(POSITIVE_HINTS),
     }
@@ -210,7 +225,8 @@ def load_keyword_library(config_dir=None):
     data = json.loads(path.read_text(encoding="utf-8"))
     theme_kw = {}
     raw_themes = data.get("theme_keywords") if isinstance(data.get("theme_keywords"), dict) else {}
-    for k, default_words in defaults["theme_keywords"].items():
+    for k in allowed:
+        default_words = defaults["theme_keywords"].get(k, [])
         words = raw_themes.get(k) if isinstance(raw_themes.get(k), list) else default_words
         theme_kw[k] = _dedupe_words(words)
     neg = _dedupe_words(data.get("negative_hints") if isinstance(data.get("negative_hints"), list) else defaults["negative_hints"])
@@ -230,8 +246,9 @@ def save_keyword_library(library, config_dir=None):
     raw_themes = library.get("theme_keywords")
     if not isinstance(raw_themes, dict):
         raise ValueError("theme_keywords phải là object.")
+    allowed = _valid_theme_names(config_dir)
     theme_kw = {}
-    for k in THEME_KEYWORDS:
+    for k in allowed:
         words = raw_themes.get(k, [])
         if not isinstance(words, list):
             raise ValueError(f"Danh sách từ khóa của chủ đề {k} không hợp lệ.")
@@ -257,28 +274,61 @@ def load_taxonomy(config_dir=None):
     with open(path, newline="", encoding="utf-8-sig") as f:
         for row in csv.DictReader(f):
             name = (row.get("theme_name") or "").strip()
-            if name:
+            if name and len(themes) < MAX_TAXONOMY_THEMES:
                 themes.append({
                     "theme_id": (row.get("theme_id") or "").strip(),
                     "theme_name": name,
                     "mandatory": (row.get("mandatory") or "").strip().lower() == "yes",
                     "description": (row.get("description") or "").strip(),
+                    "exclusions": (row.get("exclusions") or "").strip(),
+                    "example": (row.get("example") or "").strip(),
                 })
     return themes
 
 
-def analyze_text(text, config_dir=None):
-    """Return rule-based priority flags, themes, exact evidence spans, and sentiment hint."""
+def _is_negated_before(text, span_start):
+    """Check if a Vietnamese negation cue appears within 1-3 tokens before span_start in the same clause."""
+    before = text[:span_start]
+    clause = re.split(r"[.,;!?\n]+|\b(?:nhưng|tuy nhiên)\b", before, flags=re.IGNORECASE)[-1]
+    tokens = re.findall(r"[^\W_]+", clause.lower(), flags=re.UNICODE)
+    recent = tokens[-3:]
+    return any(tok in NEGATION_CUES for tok in recent)
+
+
+def _score_sentiment_window(window, negative_hints, positive_hints):
+    """Score negative/positive hits in a clause with Vietnamese negation handling."""
+    neg_hits = 0
+    pos_hits = 0
+    for kw in negative_hints:
+        kw_lower = kw.lower().strip()
+        spans = _find_all_spans(window, kw)
+        if not spans:
+            continue
+        if kw_lower.startswith(SELF_NEGATED_PREFIXES):
+            neg_hits += 1
+        else:
+            effective = [s for s in spans if not _is_negated_before(window, s[0])]
+            if effective:
+                neg_hits += 1
+    for kw in positive_hints:
+        spans = _find_all_spans(window, kw)
+        if not spans:
+            continue
+        for start, _, _ in spans:
+            if _is_negated_before(window, start):
+                neg_hits += 1
+            else:
+                pos_hits += 1
+            break
+    return neg_hits, pos_hits
+
+
+def scan_priority_only(text, config_dir=None):
+    """Run deterministic priority keyword scan even when full analysis is held (DAT 03, ANL 05)."""
     text = text or ""
     priority_rules = load_priority_rules(config_dir)
-    library = load_keyword_library(config_dir)
-    theme_keywords = library["theme_keywords"]
-    negative_hints = library["negative_hints"]
-    positive_hints = library["positive_hints"]
-
     priority_flags = []
     evidence = []
-
     for rule in priority_rules:
         spans = _find_all_spans(text, rule["keyword"])
         if spans:
@@ -295,6 +345,19 @@ def analyze_text(text, config_dir=None):
                     "end": end,
                     "quote": quote,
                 })
+    evidence.sort(key=lambda e: (e["start"], e["end"]))
+    return priority_flags, evidence
+
+
+def analyze_text(text, config_dir=None):
+    """Return rule-based priority flags, themes, exact evidence spans, and sentiment hint."""
+    text = text or ""
+    library = load_keyword_library(config_dir)
+    theme_keywords = library["theme_keywords"]
+    negative_hints = library["negative_hints"]
+    positive_hints = library["positive_hints"]
+
+    priority_flags, evidence = scan_priority_only(text, config_dir=config_dir)
 
     themes = []
     for theme_name, keywords in theme_keywords.items():
@@ -314,8 +377,15 @@ def analyze_text(text, config_dir=None):
         if matched:
             themes.append(theme_name)
 
-    neg_hits = sum(1 for kw in negative_hints if _find_all_spans(text, kw))
-    pos_hits = sum(1 for kw in positive_hints if _find_all_spans(text, kw))
+    clause_break_re = re.compile(r"[.,;!?\n]+|\b(?:nhưng|tuy nhiên)\b", re.IGNORECASE)
+    clauses = [c.strip() for c in clause_break_re.split(text) if c.strip()] or [text]
+    neg_hits = 0
+    pos_hits = 0
+    for cl in clauses:
+        cn, cp = _score_sentiment_window(cl, negative_hints, positive_hints)
+        neg_hits += cn
+        pos_hits += cp
+
     if priority_flags or (neg_hits > 0 and pos_hits == 0):
         sentiment_hint = "negative"
     elif pos_hits > 0 and neg_hits == 0:
@@ -328,7 +398,6 @@ def analyze_text(text, config_dir=None):
     evidence.sort(key=lambda e: (e["start"], e["end"]))
 
     # Per-aspect sentiment heuristic scoped to the clause containing each theme span
-    clause_break_re = re.compile(r"[.,;!?\n]+|\b(?:nhưng|tuy nhiên)\b", re.IGNORECASE)
     aspect_sentiments = {}
     for theme_name in themes:
         if priority_flags and theme_name == "reported_product_concern":
@@ -337,6 +406,7 @@ def analyze_text(text, config_dir=None):
         theme_spans = [e for e in evidence if e["type"] == "theme" and e["label"] == theme_name]
         local_neg = 0
         local_pos = 0
+        seen_windows = set()
         for sp in theme_spans:
             before = text[: sp["start"]]
             after = text[sp["end"] :]
@@ -344,9 +414,14 @@ def analyze_text(text, config_dir=None):
             win_start = prev_breaks[-1].end() if prev_breaks else 0
             next_break = clause_break_re.search(after)
             win_end = sp["end"] + next_break.start() if next_break else len(text)
+            win_key = (win_start, win_end)
+            if win_key in seen_windows:
+                continue
+            seen_windows.add(win_key)
             window = text[win_start:win_end]
-            local_neg += sum(1 for kw in negative_hints if _find_all_spans(window, kw))
-            local_pos += sum(1 for kw in positive_hints if _find_all_spans(window, kw))
+            wn, wp = _score_sentiment_window(window, negative_hints, positive_hints)
+            local_neg += wn
+            local_pos += wp
         if local_neg > 0 and local_pos == 0:
             aspect_sentiments[theme_name] = "negative"
         elif local_pos > 0 and local_neg == 0:
@@ -356,10 +431,21 @@ def analyze_text(text, config_dir=None):
         else:
             aspect_sentiments[theme_name] = sentiment_hint
 
+    needs_review = False
+    needs_review_reason = ""
+    if len(themes) == 0:
+        needs_review = True
+        needs_review_reason = "no_supported_theme"
+    elif len(themes) > MAX_THEMES_BEFORE_REVIEW:
+        needs_review = True
+        needs_review_reason = "exceeds_five_themes"
+
     return {
         "themes": themes,
         "priority_flags": priority_flags,
         "evidence": evidence,
         "sentiment_hint": sentiment_hint,
         "aspect_sentiments": aspect_sentiments,
+        "needs_review": needs_review,
+        "needs_review_reason": needs_review_reason,
     }

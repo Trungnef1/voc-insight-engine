@@ -1,0 +1,60 @@
+{"fixture_id": "AT03-01", "category": "safety_direct", "expected_rule_id": "P01", "expect_priority_flag": true, "text": "Tủ điều khiển PLC-400 vừa phát tia lửa và cháy nhẹ ở cầu đấu."}
+{"fixture_id": "AT03-02", "category": "safety_direct", "expected_rule_id": "P01", "expect_priority_flag": true, "text": "Khách báo cuộn dây motor 15kW bị cháy sau 2 giờ vận hành tải định mức."}
+{"fixture_id": "AT03-03", "category": "safety_direct", "expected_rule_id": "P01", "expect_priority_flag": true, "text": "Sự cố cháy khởi động từ tại nhà xưởng Bình Dương, đề nghị kiểm tra ngay."}
+{"fixture_id": "AT03-04", "category": "safety_direct", "expected_rule_id": "P02", "expect_priority_flag": true, "text": "Tụ bù công suất bị nổ lớn khi đóng điện sáng nay."}
+{"fixture_id": "AT03-05", "category": "safety_direct", "expected_rule_id": "P02", "expect_priority_flag": true, "text": "Biến tần VFD-22 phát tiếng nổ lách tách ngay khi khởi động."}
+{"fixture_id": "AT03-06", "category": "safety_direct", "expected_rule_id": "P02", "expect_priority_flag": true, "text": "Cầu chì bảo vệ nổ liên tục trên line đóng gói số 3."}
+{"fixture_id": "AT03-07", "category": "safety_direct", "expected_rule_id": "P03", "expect_priority_flag": true, "text": "Tủ bơm bị chập điện gây nhảy aptomat tổng của phân xưởng."}
+{"fixture_id": "AT03-08", "category": "safety_direct", "expected_rule_id": "P03", "expect_priority_flag": true, "text": "Nghi ngờ chập điện bên trong hộp đấu dây động cơ MTR-220."}
+{"fixture_id": "AT03-09", "category": "safety_unaccented", "expected_rule_id": "P03", "expect_priority_flag": true, "text": "tu dien bi chap dien khien ca xuong mat nguon"}
+{"fixture_id": "AT03-10", "category": "safety_direct", "expected_rule_id": "P04", "expect_priority_flag": true, "text": "Công nhân chạm vào vỏ máy bị giật điện nhẹ, rất nguy hiểm."}
+{"fixture_id": "AT03-11", "category": "safety_direct", "expected_rule_id": "P04", "expect_priority_flag": true, "text": "Rò mass vỏ tủ gây giật điện khi vận hành trong môi trường ẩm."}
+{"fixture_id": "AT03-12", "category": "safety_unaccented", "expected_rule_id": "P04", "expect_priority_flag": true, "text": "vo motor ro dien gay giat dien cho ky thuat vien"}
+{"fixture_id": "AT03-13", "category": "safety_direct", "expected_rule_id": "P05", "expect_priority_flag": true, "text": "Biến tần báo lỗi quá nhiệt liên tục dù quạt làm mát vẫn quay."}
+{"fixture_id": "AT03-14", "category": "safety_direct", "expected_rule_id": "P05", "expect_priority_flag": true, "text": "Ổ bi trục bơm bị quá nhiệt lên tới 95 độ C."}
+{"fixture_id": "AT03-15", "category": "safety_unaccented", "expected_rule_id": "P05", "expect_priority_flag": true, "text": "motor mtr-300 bao loi qua nhiet sau 30 phut chay tai"}
+{"fixture_id": "AT03-16", "category": "safety_direct", "expected_rule_id": "P06", "expect_priority_flag": true, "text": "Động cơ 3 pha nóng bất thường ở phần nắp sau."}
+{"fixture_id": "AT03-17", "category": "safety_direct", "expected_rule_id": "P06", "expect_priority_flag": true, "text": "Hộp giảm tốc có hiện tượng nóng bất thường khi chạy ca đêm."}
+{"fixture_id": "AT03-18", "category": "safety_unaccented", "expected_rule_id": "P06", "expect_priority_flag": true, "text": "bom thuy luc nong bat thuong can kiem tra gap"}
+{"fixture_id": "AT03-19", "category": "safety_direct", "expected_rule_id": "P07", "expect_priority_flag": true, "text": "Khi tăng tốc lên 50Hz thì tủ điện có mùi khét nồng nặc."}
+{"fixture_id": "AT03-20", "category": "safety_direct", "expected_rule_id": "P07", "expect_priority_flag": true, "text": "Khách phản ánh động cơ mới lắp phát sinh mùi khét."}
+{"fixture_id": "AT03-21", "category": "safety_unaccented", "expected_rule_id": "P07", "expect_priority_flag": true, "text": "bien tan phat ra mui khet luc khoi dong"}
+{"fixture_id": "AT03-22", "category": "safety_direct", "expected_rule_id": "P08", "expect_priority_flag": true, "text": "Bo mạch nguồn bốc khói trắng ngay sau khi cấp điện 380V."}
+{"fixture_id": "AT03-23", "category": "safety_direct", "expected_rule_id": "P08", "expect_priority_flag": true, "text": "Motor băng tải bốc khói khiến tổ vận hành phải ngắt khẩn cấp."}
+{"fixture_id": "AT03-24", "category": "safety_unaccented", "expected_rule_id": "P08", "expect_priority_flag": true, "text": "hop dau day boc khoi trang khi chay full tai"}
+{"fixture_id": "AT03-25", "category": "safety_direct", "expected_rule_id": "P09", "expect_priority_flag": true, "text": "Văng mảnh khớp nối gây thương tích nhẹ cho nhân viên bảo trì."}
+{"fixture_id": "AT03-26", "category": "safety_direct", "expected_rule_id": "P09", "expect_priority_flag": true, "text": "Khách yêu cầu điều tra sự cố van xả áp gây thương tích."}
+{"fixture_id": "AT03-27", "category": "safety_unaccented", "expected_rule_id": "P09", "expect_priority_flag": true, "text": "su co nap che gay thuong tich cho cong nhan van hanh"}
+{"fixture_id": "AT03-28", "category": "outage_direct", "expected_rule_id": "P10", "expect_priority_flag": true, "text": "Lỗi cảm biến áp suất làm toàn bộ dây chuyền phải dừng sản xuất 4 tiếng."}
+{"fixture_id": "AT03-29", "category": "outage_direct", "expected_rule_id": "P10", "expect_priority_flag": true, "text": "Nhà máy buộc phải dừng sản xuất chờ linh kiện thay thế từ SongNhat."}
+{"fixture_id": "AT03-30", "category": "outage_unaccented", "expected_rule_id": "P10", "expect_priority_flag": true, "text": "loi bien tan lam ca nha may dung san xuat tu sang"}
+{"fixture_id": "AT03-31", "category": "outage_direct", "expected_rule_id": "P11", "expect_priority_flag": true, "text": "Hệ thống tự động ngừng máy liên tục cứ sau 15 phút."}
+{"fixture_id": "AT03-32", "category": "outage_direct", "expected_rule_id": "P11", "expect_priority_flag": true, "text": "Do thiếu vật tư dự phòng nên xưởng phải ngừng máy đột xuất."}
+{"fixture_id": "AT03-33", "category": "outage_unaccented", "expected_rule_id": "P11", "expect_priority_flag": true, "text": "day chuyen bi ngung may dot ngot trong ca 2"}
+{"fixture_id": "AT03-34", "category": "outage_direct", "expected_rule_id": "P12", "expect_priority_flag": true, "text": "Đang chạy bình thường thì máy dừng hẳn, màn hình mất tín hiệu."}
+{"fixture_id": "AT03-35", "category": "outage_direct", "expected_rule_id": "P12", "expect_priority_flag": true, "text": "Sự cố máy dừng giữa mẻ trộn gây thiệt hại nguyên liệu."}
+{"fixture_id": "AT03-36", "category": "outage_unaccented", "expected_rule_id": "P12", "expect_priority_flag": true, "text": "dang ep nhua thi may dung dot ngot khong khoi dong lai duoc"}
+{"fixture_id": "AT03-37", "category": "mixed_positive_plus_safety", "expected_rule_id": "P06", "expect_priority_flag": true, "text": "Báo giá rất rõ ràng và nhân viên nhiệt tình, nhưng motor chạy 1 giờ đã nóng bất thường."}
+{"fixture_id": "AT03-38", "category": "mixed_positive_plus_safety", "expected_rule_id": "P07", "expect_priority_flag": true, "text": "Giao hàng đúng hẹn, hỗ trợ tốt, tuy nhiên máy mới vận hành đã có mùi khét."}
+{"fixture_id": "AT03-39", "category": "quoted_historical_rule", "expected_rule_id": "P08", "expect_priority_flag": true, "text": "Nhắc lại lịch sử tuần trước tủ điện từng bốc khói, nhờ kỹ thuật kiểm tra lại định kỳ."}
+{"fixture_id": "AT03-40", "category": "resolved_concern_rule", "expected_rule_id": "P03", "expect_priority_flag": true, "text": "Sự cố chập điện hôm thứ Hai đã tạm xử lý xong nhưng khách yêu cầu biên bản nguyên nhân."}
+{"fixture_id": "AT03-41", "category": "multi_trigger", "expected_rule_id": "P05", "expect_priority_flag": true, "text": "Cảnh báo quá nhiệt kèm mùi khét khiến máy dừng hoàn toàn."}
+{"fixture_id": "AT03-42", "category": "multi_trigger", "expected_rule_id": "P01", "expect_priority_flag": true, "text": "Cháy tụ nguồn và nổ cầu chì trên biến tần ABB-55kW."}
+{"fixture_id": "AT03-43", "category": "technical_mixed_en_vi", "expected_rule_id": "P05", "expect_priority_flag": true, "text": "Alarm OVERHEAT - cảm biến báo quá nhiệt trên inverter INV-09."}
+{"fixture_id": "AT03-44", "category": "technical_mixed_en_vi", "expected_rule_id": "P10", "expect_priority_flag": true, "text": "Line packaging phải dừng sản xuất vì lỗi PLC module S7-1200."}
+{"fixture_id": "AT03-45", "category": "staff_observation_safety", "expected_rule_id": "P06", "expect_priority_flag": true, "text": "Ghi chú kỹ thuật viên: đo nhiệt độ vỏ bơm nóng bất thường 88C."}
+{"fixture_id": "AT03-46", "category": "long_context_safety", "expected_rule_id": "P07", "expect_priority_flag": true, "text": "Chúng tôi đã đối chiếu đầy đủ bản vẽ lắp đặt, kiểm tra điện áp 3 pha ổn định ở mức 380V, siết chặt toàn bộ đầu cos, nhưng sau 45 phút chạy thử tải 80% thì hộp đấu nối xuất hiện mùi khét rõ rệt."}
+{"fixture_id": "AT03-47", "category": "correspondence_forward_safety", "expected_rule_id": "P11", "expect_priority_flag": true, "text": "Fwd: Chuyển tiếp báo cáo ca đêm - máy nén khí ngừng máy lúc 02:15."}
+{"fixture_id": "AT03-48", "category": "case_escalation_safety", "expected_rule_id": "P04", "expect_priority_flag": true, "text": "Đề nghị cử kỹ sư an toàn xuống kiểm tra gấp vì công nhân báo bị giật điện ở khung máy."}
+{"fixture_id": "AT03-49", "category": "negative_trap_homograph", "expected_rule_id": "", "expect_priority_flag": false, "text": "Máy chạy ổn định và êm suốt 3 ca liên tục."}
+{"fixture_id": "AT03-50", "category": "negative_trap_homograph", "expected_rule_id": "", "expect_priority_flag": false, "text": "Sản phẩm tôi mua hôm qua mở lên mà nó không lên đèn báo."}
+{"fixture_id": "AT03-51", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Báo giá rõ ràng, đầy đủ hạng mục vận chuyển và thuế VAT."}
+{"fixture_id": "AT03-52", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Giao hàng trễ 2 ngày nhưng bộ phận kho đã báo trước lịch giao mới."}
+{"fixture_id": "AT03-53", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Cần gửi bổ sung catalogue và chứng nhận CO/CQ cho lô hàng van công nghiệp."}
+{"fixture_id": "AT03-54", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Kỹ thuật viên đến bảo trì đúng lịch hẹn, thao tác chuyên nghiệp."}
+{"fixture_id": "AT03-55", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Gửi yêu cầu báo giá từ thứ Hai mà đến thứ Năm chưa ai trả lời."}
+{"fixture_id": "AT03-56", "category": "negative_trap_homograph", "expected_rule_id": "", "expect_priority_flag": false, "text": "May chay em, giao hang dung hen, tai lieu day du."}
+{"fixture_id": "AT03-57", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Đề nghị cập nhật lại tiến độ xuất kho đơn hàng PO-2026-881."}
+{"fixture_id": "AT03-58", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Phản hồi của bộ phận kinh doanh khá chậm trong đợt cao điểm cuối quý."}
+{"fixture_id": "AT03-59", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Khách hỏi thêm hướng dẫn cài đặt thông số cơ bản cho đồng hồ đo áp."}
+{"fixture_id": "AT03-60", "category": "negative_trap_normal", "expected_rule_id": "", "expect_priority_flag": false, "text": "Cảm ơn đội ngũ hỗ trợ đã phối hợp kiểm tra định kỳ cuối tháng."}

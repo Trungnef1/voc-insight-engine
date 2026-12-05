@@ -1,4 +1,4 @@
-const ALL_THEMES = [
+let ALL_THEMES = [
   "response_time",
   "quotation_clarity",
   "delivery_communication",
@@ -23,6 +23,9 @@ const SENTIMENT_LABELS = {
   neutral: "Trung lập",
 };
 
+window.__vocUser = null;
+window.__vocOnAuthChange = null;
+
 function getThemeLabel(key) {
   return THEME_LABELS[key] || key || "";
 }
@@ -32,12 +35,11 @@ function getSentimentLabel(key) {
 }
 
 function getActiveRole() {
-  const saved = localStorage.getItem("voc_role");
-  return ["analyst", "reviewer", "admin"].includes(saved) ? saved : "admin";
+  return (window.__vocUser && window.__vocUser.role) || "analyst";
 }
 
-function setActiveRole(role) {
-  localStorage.setItem("voc_role", role);
+function getActiveUser() {
+  return window.__vocUser;
 }
 
 function escapeHtml(text) {
@@ -62,11 +64,27 @@ function showToast(message, isError = false) {
 async function api(url, options = {}) {
   const headers = {
     "Content-Type": "application/json",
-    "X-Voc-Role": getActiveRole(),
     ...(options.headers || {}),
   };
-  const res = await fetch(url, { ...options, headers });
-  const data = await res.json();
+  const res = await fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers,
+  });
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  if (res.status === 401) {
+    window.__vocUser = null;
+    updateAuthBadge();
+    if (!options.suppressAuthModal) {
+      openLoginModal(data.error || "Yêu cầu đăng nhập hợp lệ (SEC 01/02).");
+    }
+    throw new Error(data.error || "Yêu cầu đăng nhập hợp lệ hoặc phiên đã bị thu hồi.");
+  }
   if (!res.ok) {
     throw new Error(data.error || "Yêu cầu thất bại.");
   }
@@ -112,7 +130,173 @@ function debounce(fn, waitMs = 250) {
   };
 }
 
+function ensureLoginModal() {
+  if (document.getElementById("voc-auth-modal")) return;
+  const wrap = document.createElement("div");
+  wrap.id = "voc-auth-modal";
+  wrap.className = "auth-modal-backdrop hidden";
+  wrap.innerHTML = `
+    <div class="auth-modal-card">
+      <div class="auth-modal-head">
+        <strong>ĐĂNG NHẬP HỆ THỐNG (SEC 01 / SEC 02)</strong>
+        <button type="button" id="auth-modal-close" class="btn btn-secondary btn-sm">Đóng</button>
+      </div>
+      <p id="auth-modal-msg" class="subtitle" style="margin-bottom:10px;">
+        Mọi API nội bộ yêu cầu phiên đăng nhập hợp lệ được xác thực phía server.
+      </p>
+      <form id="voc-login-form" class="auth-form">
+        <label>Tên đăng nhập</label>
+        <input id="auth-username" type="text" placeholder="admin / reviewer / analyst" required />
+        <label>Mật khẩu</label>
+        <input id="auth-password" type="password" placeholder="Nhập mật khẩu..." required />
+        <button type="submit" class="btn btn-ok" style="margin-top:8px;">Đăng nhập</button>
+      </form>
+      <div id="auth-demo-box" class="auth-demo-box hidden">
+        <div class="subtitle" style="font-size:11px; margin-bottom:6px;">
+          Đăng nhập nhanh tài khoản Demo (tắt được bằng biến môi trường <code>VOC_DEMO_ACCOUNTS_ENABLED=false</code>):
+        </div>
+        <div id="auth-demo-buttons" class="auth-demo-buttons"></div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+
+  document.getElementById("auth-modal-close").addEventListener("click", () => {
+    wrap.classList.add("hidden");
+  });
+
+  document.getElementById("voc-login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const username = document.getElementById("auth-username").value.trim();
+    const password = document.getElementById("auth-password").value;
+    await performLogin(username, password);
+  });
+}
+
+async function performLogin(username, password) {
+  try {
+    const res = await fetch("/api/auth/login", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Đăng nhập thất bại.");
+    }
+    window.__vocUser = data;
+    updateAuthBadge();
+    closeLoginModal();
+    await syncTaxonomyThemes();
+    showToast(`Đăng nhập thành công: ${data.username} (${data.role})`);
+    if (typeof window.__vocOnAuthChange === "function") {
+      window.__vocOnAuthChange(data.role);
+    }
+  } catch (err) {
+    const msg = document.getElementById("auth-modal-msg");
+    if (msg) msg.textContent = err.message;
+    showToast(err.message, true);
+  }
+}
+
+async function openLoginModal(message = "") {
+  ensureLoginModal();
+  const modal = document.getElementById("voc-auth-modal");
+  const msg = document.getElementById("auth-modal-msg");
+  if (msg && message) msg.textContent = message;
+  modal.classList.remove("hidden");
+
+  try {
+    const res = await fetch("/api/auth/demo-accounts", { credentials: "same-origin" });
+    const data = await res.json();
+    const box = document.getElementById("auth-demo-box");
+    const btnWrap = document.getElementById("auth-demo-buttons");
+    if (data.enabled && Array.isArray(data.accounts) && data.accounts.length) {
+      box.classList.remove("hidden");
+      btnWrap.innerHTML = data.accounts
+        .map(
+          (a) =>
+            `<button type="button" class="btn btn-secondary btn-sm" data-demo-user="${escapeHtml(a.username)}" data-demo-pass="${escapeHtml(a.demo_password || "")}">${escapeHtml(a.username)} (${escapeHtml(a.role)})</button>`
+        )
+        .join("");
+      btnWrap.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          document.getElementById("auth-username").value = btn.dataset.demoUser;
+          document.getElementById("auth-password").value = btn.dataset.demoPass;
+          await performLogin(btn.dataset.demoUser, btn.dataset.demoPass);
+        });
+      });
+    } else {
+      box.classList.add("hidden");
+    }
+  } catch {
+    // ignore demo metadata fetch failure
+  }
+}
+
+function closeLoginModal() {
+  const modal = document.getElementById("voc-auth-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+function updateAuthBadge() {
+  const box = document.getElementById("auth-status-box");
+  if (!box) return;
+  const user = window.__vocUser;
+  if (user) {
+    box.innerHTML = `
+      <span class="mono" style="font-size:11px;">${escapeHtml(user.username)} [${escapeHtml(user.role)}]</span>
+      <button type="button" id="btn-switch-account" class="btn btn-secondary btn-sm">Đổi TK</button>
+      <button type="button" id="btn-logout" class="btn btn-danger btn-sm">Thoát</button>
+    `;
+    document.getElementById("btn-switch-account").addEventListener("click", () => {
+      openLoginModal("Đăng nhập bằng tài khoản khác để kiểm thử phân quyền SEC 01.");
+    });
+    document.getElementById("btn-logout").addEventListener("click", async () => {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
+      window.__vocUser = null;
+      updateAuthBadge();
+      showToast("Đã đăng xuất và thu hồi phiên hiện tại (SEC 02).");
+      openLoginModal("Phiên đã được thu hồi. Vui lòng đăng nhập lại.");
+    });
+  } else {
+    box.innerHTML = `
+      <span class="mono" style="font-size:11px; color:var(--yellow);">CHƯA ĐĂNG NHẬP</span>
+      <button type="button" id="btn-open-login" class="btn btn-ok btn-sm">Đăng nhập</button>
+    `;
+    document.getElementById("btn-open-login").addEventListener("click", () => openLoginModal());
+  }
+}
+
+async function syncTaxonomyThemes() {
+  try {
+    const lex = await api("/api/lexicon", { suppressAuthModal: true });
+    if (Array.isArray(lex.taxonomy) && lex.taxonomy.length) {
+      ALL_THEMES = lex.taxonomy.map((t) => t.theme_name);
+    }
+  } catch {
+    // keep default 6 themes
+  }
+}
+
+async function initAuthSession() {
+  try {
+    const me = await api("/api/auth/me", { suppressAuthModal: true });
+    window.__vocUser = me;
+    updateAuthBadge();
+    await syncTaxonomyThemes();
+    return me;
+  } catch {
+    window.__vocUser = null;
+    updateAuthBadge();
+    openLoginModal("Vui lòng đăng nhập (hoặc chọn 1 trong 3 tài khoản Demo bên dưới).");
+    return null;
+  }
+}
+
 function mountTopbar(activeKey, onRoleChange) {
+  window.__vocOnAuthChange = onRoleChange;
   const navItems = [
     { key: "intake", href: "/employee", label: "01_INTAKE" },
     { key: "classification", href: "/employee/classification", label: "02_CLASSIFY" },
@@ -144,25 +328,11 @@ function mountTopbar(activeKey, onRoleChange) {
       <div class="brand-sub">DETERMINISTIC + GROUNDED + SEC_01/SEC_04</div>
     </a>
     <nav class="nav-links">${linksHtml}</nav>
-    <div class="role-box">
-      <span>ROLE:</span>
-      <select id="global-role-select" class="role-select">
-        <option value="analyst">analyst (no restricted)</option>
-        <option value="reviewer">reviewer (full + approve)</option>
-        <option value="admin">admin (full + reset)</option>
-      </select>
-    </div>
+    <div id="auth-status-box" class="role-box"></div>
   `;
 
-  const sel = document.getElementById("global-role-select");
-  sel.value = getActiveRole();
-  sel.addEventListener("change", () => {
-    setActiveRole(sel.value);
-    showToast(`Đã chuyển vai trò server-side sang: ${sel.value}`);
-    if (typeof onRoleChange === "function") {
-      onRoleChange(sel.value);
-    }
-  });
+  ensureLoginModal();
+  initAuthSession();
 }
 
 function mountCustomerTopbar() {
@@ -197,12 +367,12 @@ function renderSec04Grid(containerId, disclosure) {
     <div class="sec04-card ${c2Applied ? "sec-block" : "sec-pass"}">
       <span class="sec04-code">SEC_04.2 // COMPLEMENTARY</span>
       <span class="sec04-title">Ẩn ô bù trừ</span>
-      <span class="sec04-detail">${c2Applied ? "Đang ẩn thêm ô nhỏ kế tiếp để chống trừ tổng" : "Không có ô lẻ đơn độc"}</span>
+      <span class="sec04-detail">${c2Applied ? "Đang ẩn thêm ô nhỏ kế tiếp (server-side)" : "Không có ô lẻ đơn độc"}</span>
     </div>
     <div class="sec04-card ${c3Safe ? "sec-pass" : "sec-block"}">
       <span class="sec04-code">SEC_04.3 // RANKING_GUARD</span>
       <span class="sec04-title">Chặn xếp hạng & diễn giải</span>
-      <span class="sec04-detail">${disclosure.suppressed_segments.length} phân khúc bị ẩn khỏi xếp hạng</span>
+      <span class="sec04-detail">${disclosure.suppressed_segments.length} phân khúc bị ẩn phía server</span>
     </div>
     <div class="sec04-card ${c4Safe ? "sec-pass" : "sec-block"}">
       <span class="sec04-code">SEC_04.4 // PERIOD_DIFF</span>
@@ -212,7 +382,7 @@ function renderSec04Grid(containerId, disclosure) {
     <div class="sec04-card ${c5Allowed ? "sec-pass" : "sec-alert"}">
       <span class="sec04-code">SEC_04.5 // QUOTE_ACCESS</span>
       <span class="sec04-title">Quyền xem trích dẫn gốc</span>
-      <span class="sec04-detail">${c5Allowed ? "Được phép xem trích dẫn (Reviewer/Admin)" : "Đã ẩn trích dẫn trong báo cáo chia sẻ"}</span>
+      <span class="sec04-detail">${c5Allowed ? "Được phép xem trích dẫn (Reviewer/Admin)" : "Đã ẩn trích dẫn & mã khách phía server"}</span>
     </div>
   `;
 }

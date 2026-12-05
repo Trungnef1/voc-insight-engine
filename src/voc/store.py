@@ -1,4 +1,4 @@
-"""SQLite-backed workspace store for VoC batches, items, and human review decisions."""
+"""SQLite-backed workspace store for VoC batches, items, auth, disclosure controls, and human review decisions."""
 from contextlib import contextmanager
 import csv
 from datetime import datetime, timezone
@@ -9,15 +9,44 @@ import sqlite3
 import uuid
 
 from .ai_client import analyze_with_ai_fallback
+from .auth import (
+    VALID_ROLES,
+    authenticate_user,
+    create_user,
+    ensure_auth_tables,
+    list_audit_logs,
+    list_users_with_sessions,
+    reactivate_user,
+    record_audit,
+    resolve_session,
+    revoke_session,
+    revoke_user,
+    seed_default_users,
+)
 from .counting import count_units, nps, theme_share
-from .rules import analyze_text, load_taxonomy
+from .intake_controls import (
+    compute_content_hash,
+    estimate_tokens,
+    is_stale_extraction,
+    parse_version_tuple,
+    strip_quoted_history,
+)
+from .pii import mask_pii
+from .rules import load_taxonomy, scan_priority_only
 from .schemas import SCHEMAS
 from .validator import validate_rows
 
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "runtime" / "voc_workspace.db"
 DEFAULT_SAMPLE_DIR = Path(__file__).resolve().parents[2] / "data" / "sample"
-VALID_ROLES = {"analyst", "reviewer", "admin"}
+
+ALLOWED_REPORT_TRANSITIONS = {
+    "draft": {"under_review", "superseded"},
+    "under_review": {"approved", "rejected", "superseded"},
+    "approved": {"superseded"},
+    "rejected": set(),
+    "superseded": set(),
+}
 
 
 def _utc_now():
@@ -26,6 +55,42 @@ def _utc_now():
 
 def _can_view_restricted(role):
     return (role or "analyst").strip().lower() in {"reviewer", "admin"}
+
+
+def _apply_sec04_summary_masking(summary, enforce_shared=True):
+    """SEC 04 server-side masking: strip raw numbers on suppressed cells/periods before sending JSON."""
+    if not enforce_shared:
+        return summary
+    masked = json.loads(json.dumps(summary, ensure_ascii=False))
+    disclosure = masked.get("disclosure") or {}
+    overall_ok = bool(disclosure.get("overall_threshold_met", False))
+    disclosure["shared_mode_enforced"] = True
+    disclosure["disclosure_blocked"] = not overall_ok
+    disclosure["ranking_suppressed"] = not bool(disclosure.get("ranking_safe", False))
+
+    for seg in masked.get("themes") or []:
+        if not overall_ok and (seg.get("count") or 0) > 0:
+            seg["suppressed"] = True
+            if not seg.get("suppression_reason"):
+                seg["suppression_reason"] = "overall_below_k5"
+        if seg.get("suppressed"):
+            seg["count"] = None
+            seg["share_pct"] = None
+            seg["distinct_customers"] = None
+            seg["display"] = "[SUPPRESSED]"
+        else:
+            seg["display"] = str(seg.get("count", 0))
+
+    for p in disclosure.get("periods") or []:
+        if not overall_ok or p.get("suppressed") or not p.get("diff_safe", True):
+            p["suppressed"] = True
+            p["distinct_customers"] = None
+            p["display"] = "[SUPPRESSED]"
+        else:
+            p["display"] = str(p.get("distinct_customers", 0))
+
+    masked["disclosure"] = disclosure
+    return masked
 
 
 class VocStore:
@@ -47,6 +112,8 @@ class VocStore:
 
     def _init_db(self):
         with self._connect() as conn:
+            ensure_auth_tables(conn)
+            seed_default_users(conn)
             conn.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS batches (
@@ -60,7 +127,41 @@ class VocStore:
                     duplicate_retries INTEGER NOT NULL,
                     unknown_date INTEGER NOT NULL,
                     unanalyzed INTEGER NOT NULL,
+                    stale_count INTEGER NOT NULL DEFAULT 0,
                     reasons_json TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS raw_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    batch_id TEXT NOT NULL,
+                    record_id TEXT NOT NULL,
+                    record_version TEXT NOT NULL,
+                    schema_name TEXT NOT NULL,
+                    raw_text TEXT NOT NULL,
+                    excluded_text TEXT NOT NULL DEFAULT '',
+                    quote_strip_version TEXT NOT NULL DEFAULT '',
+                    raw_row_json TEXT NOT NULL,
+                    content_hash TEXT NOT NULL,
+                    received_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS deletion_ledger (
+                    record_id TEXT PRIMARY KEY,
+                    deleted_at TEXT NOT NULL,
+                    deleted_by TEXT NOT NULL,
+                    batch_id TEXT NOT NULL DEFAULT '',
+                    reason TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS invalidation_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    record_id TEXT NOT NULL DEFAULT '',
+                    batch_id TEXT NOT NULL DEFAULT '',
+                    actor TEXT NOT NULL DEFAULT '',
+                    affected_reports_json TEXT NOT NULL DEFAULT '[]',
+                    detail TEXT NOT NULL DEFAULT ''
                 );
 
                 CREATE TABLE IF NOT EXISTS items (
@@ -71,6 +172,8 @@ class VocStore:
                     schema_name TEXT NOT NULL,
                     source_system TEXT NOT NULL,
                     event_time TEXT NOT NULL,
+                    extraction_time TEXT NOT NULL DEFAULT '',
+                    import_time TEXT NOT NULL DEFAULT '',
                     channel TEXT NOT NULL,
                     author_role TEXT NOT NULL,
                     customer_key TEXT NOT NULL,
@@ -78,12 +181,31 @@ class VocStore:
                     text TEXT NOT NULL,
                     rating TEXT NOT NULL,
                     access_label TEXT NOT NULL,
+                    product_id TEXT NOT NULL DEFAULT '',
+                    site TEXT NOT NULL DEFAULT '',
+                    case_status TEXT NOT NULL DEFAULT '',
+                    thread_id TEXT NOT NULL DEFAULT '',
+                    audience TEXT NOT NULL DEFAULT '',
+                    is_forwarded TEXT NOT NULL DEFAULT '',
+                    quoted_history_flag TEXT NOT NULL DEFAULT '',
+                    question_id TEXT NOT NULL DEFAULT '',
+                    rating_scale TEXT NOT NULL DEFAULT '',
+                    content_hash TEXT NOT NULL DEFAULT '',
+                    excluded_text TEXT NOT NULL DEFAULT '',
+                    is_stale INTEGER NOT NULL DEFAULT 0,
+                    token_estimate INTEGER NOT NULL DEFAULT 0,
+                    ai_held_reason TEXT NOT NULL DEFAULT '',
+                    is_latest_version INTEGER NOT NULL DEFAULT 1,
+                    is_deleted INTEGER NOT NULL DEFAULT 0,
+                    deleted_in_batch TEXT NOT NULL DEFAULT '',
                     status TEXT NOT NULL,
                     quarantine_reason TEXT NOT NULL,
                     themes_json TEXT NOT NULL,
                     priority_flags_json TEXT NOT NULL,
                     evidence_json TEXT NOT NULL,
                     sentiment_hint TEXT NOT NULL,
+                    needs_review INTEGER NOT NULL DEFAULT 0,
+                    needs_review_reason TEXT NOT NULL DEFAULT '',
                     review_status TEXT NOT NULL DEFAULT 'pending',
                     review_note TEXT NOT NULL DEFAULT '',
                     reviewed_at TEXT NOT NULL DEFAULT '',
@@ -106,7 +228,10 @@ class VocStore:
                     summary_json TEXT NOT NULL,
                     citations_json TEXT NOT NULL,
                     notes TEXT NOT NULL DEFAULT '',
-                    updated_at TEXT NOT NULL DEFAULT ''
+                    updated_at TEXT NOT NULL DEFAULT '',
+                    data_watermark_json TEXT NOT NULL DEFAULT '{}',
+                    superseded_at TEXT NOT NULL DEFAULT '',
+                    superseded_reason TEXT NOT NULL DEFAULT ''
                 );
 
                 CREATE TABLE IF NOT EXISTS action_proposals (
@@ -125,8 +250,34 @@ class VocStore:
             )
             self._ensure_columns(
                 conn,
+                "batches",
+                [("stale_count", "INTEGER NOT NULL DEFAULT 0")],
+            )
+            self._ensure_columns(
+                conn,
                 "items",
                 [
+                    ("extraction_time", "TEXT NOT NULL DEFAULT ''"),
+                    ("import_time", "TEXT NOT NULL DEFAULT ''"),
+                    ("product_id", "TEXT NOT NULL DEFAULT ''"),
+                    ("site", "TEXT NOT NULL DEFAULT ''"),
+                    ("case_status", "TEXT NOT NULL DEFAULT ''"),
+                    ("thread_id", "TEXT NOT NULL DEFAULT ''"),
+                    ("audience", "TEXT NOT NULL DEFAULT ''"),
+                    ("is_forwarded", "TEXT NOT NULL DEFAULT ''"),
+                    ("quoted_history_flag", "TEXT NOT NULL DEFAULT ''"),
+                    ("question_id", "TEXT NOT NULL DEFAULT ''"),
+                    ("rating_scale", "TEXT NOT NULL DEFAULT ''"),
+                    ("content_hash", "TEXT NOT NULL DEFAULT ''"),
+                    ("excluded_text", "TEXT NOT NULL DEFAULT ''"),
+                    ("is_stale", "INTEGER NOT NULL DEFAULT 0"),
+                    ("token_estimate", "INTEGER NOT NULL DEFAULT 0"),
+                    ("ai_held_reason", "TEXT NOT NULL DEFAULT ''"),
+                    ("is_latest_version", "INTEGER NOT NULL DEFAULT 1"),
+                    ("is_deleted", "INTEGER NOT NULL DEFAULT 0"),
+                    ("deleted_in_batch", "TEXT NOT NULL DEFAULT ''"),
+                    ("needs_review", "INTEGER NOT NULL DEFAULT 0"),
+                    ("needs_review_reason", "TEXT NOT NULL DEFAULT ''"),
                     ("override_reason", "TEXT NOT NULL DEFAULT ''"),
                     ("override_by_role", "TEXT NOT NULL DEFAULT ''"),
                     ("override_at", "TEXT NOT NULL DEFAULT ''"),
@@ -138,11 +289,29 @@ class VocStore:
             )
             self._ensure_columns(
                 conn,
+                "reports",
+                [
+                    ("data_watermark_json", "TEXT NOT NULL DEFAULT '{}'"),
+                    ("superseded_at", "TEXT NOT NULL DEFAULT ''"),
+                    ("superseded_reason", "TEXT NOT NULL DEFAULT ''"),
+                ],
+            )
+            self._ensure_columns(
+                conn,
                 "action_proposals",
                 [
                     ("outcome_note", "TEXT NOT NULL DEFAULT ''"),
                     ("completed_at", "TEXT NOT NULL DEFAULT ''"),
                 ],
+            )
+            conn.executescript(
+                """
+                CREATE INDEX IF NOT EXISTS idx_items_rec_ver ON items(record_id, record_version);
+                CREATE INDEX IF NOT EXISTS idx_items_active ON items(status, is_deleted, is_latest_version);
+                CREATE INDEX IF NOT EXISTS idx_items_access ON items(access_label);
+                CREATE INDEX IF NOT EXISTS idx_items_event_time ON items(event_time);
+                CREATE INDEX IF NOT EXISTS idx_raw_rec ON raw_records(record_id, record_version);
+                """
             )
 
     @staticmethod
@@ -152,26 +321,308 @@ class VocStore:
             if col_name not in existing:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
 
-    def reset(self):
+    # ------------------------------------------------------------------
+    # Authentication, Revocation & Audit (SEC 01, SEC 02, SEC 07)
+    # ------------------------------------------------------------------
+    def login(self, username, password):
+        with self._connect() as conn:
+            sess = authenticate_user(conn, username, password)
+            if sess:
+                record_audit(conn, sess["username"], sess["role"], "auth.login", "session", sess["token_hash"][:12], 200)
+            else:
+                record_audit(conn, (username or "unknown"), "anonymous", "auth.login_failed", "user", username or "", 401)
+            return sess
+
+    def logout(self, raw_token):
+        with self._connect() as conn:
+            sess = resolve_session(conn, raw_token)
+            count = revoke_session(conn, raw_token, reason="user_logout")
+            if sess:
+                record_audit(conn, sess["username"], sess["role"], "auth.logout", "session", sess["token_hash"][:12], 200)
+            return count
+
+    def resolve_session(self, raw_token):
+        try:
+            with self._connect() as conn:
+                return resolve_session(conn, raw_token)
+        except Exception:
+            # SEC 02: Fail closed when access policy store is unavailable
+            return None
+
+    def revoke_user(self, username, reason="admin_revoked", deactivate_user=False, actor_username="admin", actor_role="admin"):
+        with self._connect() as conn:
+            revoked_count = revoke_user(conn, username, reason=reason, deactivate_user=deactivate_user)
+            record_audit(
+                conn,
+                actor_username,
+                actor_role,
+                "auth.revoke_user",
+                "user",
+                username,
+                200,
+                {"revoked_sessions": revoked_count, "deactivate_user": bool(deactivate_user), "reason": reason},
+            )
+            return {"username": username, "revoked_sessions": revoked_count, "deactivated": bool(deactivate_user)}
+
+    def reactivate_user(self, username, actor_username="admin", actor_role="admin"):
+        with self._connect() as conn:
+            updated = reactivate_user(conn, username)
+            record_audit(conn, actor_username, actor_role, "auth.reactivate_user", "user", username, 200)
+            return {"username": username, "reactivated": bool(updated)}
+
+    def list_users(self):
+        with self._connect() as conn:
+            return list_users_with_sessions(conn)
+
+    def create_user(self, username, password, role, display_name="", actor_username="admin", actor_role="admin"):
+        with self._connect() as conn:
+            user = create_user(conn, username, password, role, display_name=display_name)
+            record_audit(conn, actor_username, actor_role, "auth.create_user", "user", user["username"], 201, {"role": user["role"]})
+            return user
+
+    def audit(self, actor_username, actor_role, action, target_type="", target_id="", status_code=200, detail=None):
+        with self._connect() as conn:
+            record_audit(conn, actor_username, actor_role, action, target_type, target_id, status_code, detail)
+
+    def list_audit_logs(self, limit=100):
+        with self._connect() as conn:
+            return list_audit_logs(conn, limit=limit)
+
+    # ------------------------------------------------------------------
+    # Data Lifecycle, Tombstones & Automatic Report Invalidation (DAT 08, INS 05)
+    # ------------------------------------------------------------------
+    def _invalidate_active_reports(self, conn, event_type, reason, actor="system", record_id="", batch_id=""):
+        now = _utc_now()
+        active_rows = conn.execute(
+            "SELECT id, status FROM reports WHERE status IN ('draft', 'under_review', 'approved')"
+        ).fetchall()
+        affected_ids = [r["id"] for r in active_rows]
+        if affected_ids:
+            placeholders = ",".join("?" for _ in affected_ids)
+            conn.execute(
+                f"""
+                UPDATE reports
+                SET status = 'superseded', superseded_at = ?, superseded_reason = ?, updated_at = ?
+                WHERE id IN ({placeholders})
+                """,
+                [now, f"[{event_type}] {reason}", now, *affected_ids],
+            )
+        conn.execute(
+            """
+            INSERT INTO invalidation_events (created_at, event_type, record_id, batch_id, actor, affected_reports_json, detail)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (now, event_type, record_id or "", batch_id or "", actor or "system", json.dumps(affected_ids), reason or ""),
+        )
+        return affected_ids
+
+    def apply_tombstones(self, record_ids, reason="", actor="admin", batch_id=""):
+        if not isinstance(record_ids, list) or not record_ids:
+            raise ValueError("record_ids phải là danh sách không rỗng.")
+        cleaned = [str(rid).strip() for rid in record_ids if str(rid).strip()]
+        if not cleaned:
+            raise ValueError("Không có record_id hợp lệ.")
+        now = _utc_now()
+        reason_clean = (reason or "explicit_deletion_tombstone").strip()
+        deleted_items_count = 0
+        with self._connect() as conn:
+            for rid in cleaned:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO deletion_ledger (record_id, deleted_at, deleted_by, batch_id, reason)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (rid, now, actor, batch_id, reason_clean),
+                )
+                cur = conn.execute(
+                    """
+                    UPDATE items
+                    SET is_deleted = 1, deleted_in_batch = ?
+                    WHERE record_id = ? AND is_deleted = 0
+                    """,
+                    (batch_id or f"TOMB-{now[:10]}", rid),
+                )
+                deleted_items_count += cur.rowcount
+
+            affected_reports = self._invalidate_active_reports(
+                conn,
+                "DELETION_TOMBSTONE",
+                f"Xóa {len(cleaned)} bản ghi ({', '.join(cleaned[:5])}): {reason_clean}",
+                actor=actor,
+                record_id=",".join(cleaned[:10]),
+                batch_id=batch_id,
+            )
+            record_audit(
+                conn,
+                actor,
+                "reviewer/admin",
+                "data.tombstone",
+                "record",
+                ",".join(cleaned[:5]),
+                200,
+                {"deleted_records": cleaned, "deleted_items": deleted_items_count, "superseded_reports": affected_reports},
+            )
+        return {
+            "tombstoned_record_ids": cleaned,
+            "deleted_items": deleted_items_count,
+            "superseded_reports": affected_reports,
+        }
+
+    def list_invalidations(self, limit=100):
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM invalidation_events ORDER BY id DESC LIMIT ?",
+                (max(1, min(500, int(limit))),),
+            ).fetchall()
+        return [
+            {
+                "id": r["id"],
+                "created_at": r["created_at"],
+                "event_type": r["event_type"],
+                "record_id": r["record_id"],
+                "batch_id": r["batch_id"],
+                "actor": r["actor"],
+                "affected_reports": json.loads(r["affected_reports_json"] or "[]"),
+                "detail": r["detail"],
+            }
+            for r in rows
+        ]
+
+    def reset(self, actor_username="admin", actor_role="admin"):
         with self._connect() as conn:
             conn.execute("DELETE FROM items")
             conn.execute("DELETE FROM batches")
             conn.execute("DELETE FROM reports")
             conn.execute("DELETE FROM action_proposals")
+            conn.execute("DELETE FROM raw_records")
+            conn.execute("DELETE FROM deletion_ledger")
+            conn.execute("DELETE FROM invalidation_events")
+            record_audit(conn, actor_username, actor_role, "workspace.reset", "workspace", "all", 200)
 
-    def ingest_rows(self, rows, schema_name, source_name="manual"):
+    # ------------------------------------------------------------------
+    # Controlled Intake (DAT 01-08)
+    # ------------------------------------------------------------------
+    def ingest_rows(self, rows, schema_name, source_name="manual", tombstones=None, actor="system"):
         manifest = validate_rows(rows, schema_name)
         batch_id = f"B-{uuid.uuid4().hex[:8]}"
         created_at = _utc_now()
 
+        final_accepted_rows = []
+        final_quarantined_rows = list(manifest.quarantined_rows)
+        cross_batch_duplicates = 0
+        stale_count = 0
+        source_corrections = []
+
         with self._connect() as conn:
+            tombstone_set = {
+                r["record_id"]
+                for r in conn.execute("SELECT record_id FROM deletion_ledger").fetchall()
+            }
+
+            # 1. Process explicit tombstones declared in this batch first
+            if tombstones:
+                for rid in tombstones:
+                    rid_clean = str(rid or "").strip()
+                    if not rid_clean:
+                        continue
+                    tombstone_set.add(rid_clean)
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO deletion_ledger (record_id, deleted_at, deleted_by, batch_id, reason)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (rid_clean, created_at, actor, batch_id, "batch_tombstone"),
+                    )
+                    conn.execute(
+                        "UPDATE items SET is_deleted = 1, deleted_in_batch = ? WHERE record_id = ? AND is_deleted = 0",
+                        (batch_id, rid_clean),
+                    )
+                self._invalidate_active_reports(
+                    conn,
+                    "DELETION_TOMBSTONE",
+                    f"Batch {batch_id} khai báo xóa {len(tombstones)} bản ghi",
+                    actor=actor,
+                    batch_id=batch_id,
+                )
+
+            # 2. Cross-batch idempotency, late-file version check & tombstone guard on accepted rows
+            for row in manifest.accepted_rows:
+                rid = (row.get("record_id") or "").strip()
+                rver = (row.get("record_version") or "").strip()
+                chash = compute_content_hash(row)
+
+                if rid in tombstone_set:
+                    manifest.accepted -= 1
+                    manifest.quarantined += 1
+                    manifest.reasons["tombstoned_record"] = manifest.reasons.get("tombstoned_record", 0) + 1
+                    final_quarantined_rows.append({**row, "_reason": "tombstoned_record"})
+                    continue
+
+                same_ver = conn.execute(
+                    """
+                    SELECT id, content_hash FROM items
+                    WHERE record_id = ? AND record_version = ? AND status = 'accepted' AND is_deleted = 0
+                    LIMIT 1
+                    """,
+                    (rid, rver),
+                ).fetchone()
+                if same_ver:
+                    if same_ver["content_hash"] == chash or not same_ver["content_hash"]:
+                        manifest.accepted -= 1
+                        manifest.duplicate_retries += 1
+                        cross_batch_duplicates += 1
+                    else:
+                        manifest.accepted -= 1
+                        manifest.quarantined += 1
+                        manifest.reasons["conflicting_duplicate_key"] = (
+                            manifest.reasons.get("conflicting_duplicate_key", 0) + 1
+                        )
+                        final_quarantined_rows.append({**row, "_reason": "conflicting_duplicate_key"})
+                    continue
+
+                existing_versions = conn.execute(
+                    """
+                    SELECT id, record_version FROM items
+                    WHERE record_id = ? AND status = 'accepted' AND is_deleted = 0 AND is_latest_version = 1
+                    """,
+                    (rid,),
+                ).fetchall()
+                if existing_versions:
+                    incoming_v = parse_version_tuple(rver)
+                    latest_existing = max(existing_versions, key=lambda r: parse_version_tuple(r["record_version"]))
+                    latest_v = parse_version_tuple(latest_existing["record_version"])
+                    if incoming_v < latest_v:
+                        manifest.accepted -= 1
+                        manifest.quarantined += 1
+                        manifest.reasons["stale_version_late_file"] = (
+                            manifest.reasons.get("stale_version_late_file", 0) + 1
+                        )
+                        final_quarantined_rows.append({**row, "_reason": "stale_version_late_file"})
+                        continue
+                    elif incoming_v > latest_v:
+                        conn.execute(
+                            "UPDATE items SET is_latest_version = 0 WHERE record_id = ? AND is_latest_version = 1",
+                            (rid,),
+                        )
+                        source_corrections.append((rid, latest_existing["record_version"], rver))
+
+                final_accepted_rows.append((row, chash))
+
+            # 3. Record batch manifest ledger
+            # First compute stale count on accepted rows
+            for row, _ in final_accepted_rows:
+                imp_time = (row.get("import_time") or "").strip() or created_at
+                ext_time = (row.get("extraction_time") or "").strip()
+                if is_stale_extraction(ext_time, imp_time):
+                    stale_count += 1
+
             conn.execute(
                 """
                 INSERT INTO batches (
                     batch_id, created_at, source_name, schema_name,
                     received, accepted, quarantined, duplicate_retries,
-                    unknown_date, unanalyzed, reasons_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    unknown_date, unanalyzed, stale_count, reasons_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     batch_id,
@@ -184,23 +635,63 @@ class VocStore:
                     manifest.duplicate_retries,
                     manifest.unknown_date,
                     manifest.unanalyzed,
+                    stale_count,
                     json.dumps(manifest.reasons, ensure_ascii=False),
                 ),
             )
 
-            for row in manifest.accepted_rows:
-                analysis = analyze_with_ai_fallback(row.get("text") or "", config_dir=self.config_dir)
+            # 4. Append-only raw_records + insert accepted items
+            for row, chash in final_accepted_rows:
+                raw_text = row.get("text") or ""
+                clean_text, excluded_text, quote_ver = strip_quoted_history(raw_text)
+                imp_time = (row.get("import_time") or "").strip() or created_at
+                ext_time = (row.get("extraction_time") or "").strip()
+                stale_flag = 1 if is_stale_extraction(ext_time, imp_time) else 0
+
+                conn.execute(
+                    """
+                    INSERT INTO raw_records (
+                        batch_id, record_id, record_version, schema_name,
+                        raw_text, excluded_text, quote_strip_version,
+                        raw_row_json, content_hash, received_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        batch_id,
+                        (row.get("record_id") or "").strip(),
+                        (row.get("record_version") or "").strip(),
+                        schema_name,
+                        raw_text,
+                        excluded_text,
+                        quote_ver,
+                        json.dumps(row, ensure_ascii=False),
+                        chash,
+                        created_at,
+                    ),
+                )
+
+                analysis = analyze_with_ai_fallback(clean_text, config_dir=self.config_dir)
                 conn.execute(
                     """
                     INSERT INTO items (
                         batch_id, record_id, record_version, schema_name,
-                        source_system, event_time, channel, author_role,
-                        customer_key, case_key, text, rating, access_label,
+                        source_system, event_time, extraction_time, import_time,
+                        channel, author_role, customer_key, case_key,
+                        text, rating, access_label,
+                        product_id, site, case_status, thread_id, audience,
+                        is_forwarded, quoted_history_flag, question_id, rating_scale,
+                        content_hash, excluded_text, is_stale, token_estimate, ai_held_reason,
+                        is_latest_version, is_deleted, deleted_in_batch,
                         status, quarantine_reason, themes_json,
                         priority_flags_json, evidence_json, sentiment_hint,
+                        needs_review, needs_review_reason,
                         review_status, aspect_sentiments_json,
                         predicted_themes_json, predicted_aspect_sentiments_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                    )
                     """,
                     (
                         batch_id,
@@ -209,19 +700,40 @@ class VocStore:
                         schema_name,
                         (row.get("source_system") or "").strip(),
                         (row.get("event_time") or "").strip(),
+                        ext_time,
+                        imp_time,
                         (row.get("channel") or "").strip(),
                         (row.get("author_role") or "unknown").strip() or "unknown",
                         (row.get("customer_key") or "").strip(),
                         (row.get("case_key") or "").strip(),
-                        row.get("text") or "",
+                        clean_text,
                         (row.get("rating") or "").strip(),
                         (row.get("access_label") or "").strip(),
+                        (row.get("product_id") or "").strip(),
+                        (row.get("site") or "").strip(),
+                        (row.get("case_status") or "").strip(),
+                        (row.get("thread_id") or "").strip(),
+                        (row.get("audience") or "").strip(),
+                        str(row.get("is_forwarded") or "").strip(),
+                        str(row.get("quoted_history_flag") or ("true" if excluded_text else "")).strip(),
+                        (row.get("question_id") or "").strip(),
+                        (row.get("rating_scale") or "").strip(),
+                        chash,
+                        excluded_text,
+                        stale_flag,
+                        int(analysis.get("token_estimate") or estimate_tokens(clean_text)),
+                        analysis.get("ai_held_reason") or "",
+                        1,
+                        0,
+                        "",
                         "accepted",
                         "",
                         json.dumps(analysis["themes"], ensure_ascii=False),
                         json.dumps(analysis["priority_flags"], ensure_ascii=False),
                         json.dumps(analysis["evidence"], ensure_ascii=False),
                         analysis["sentiment_hint"],
+                        1 if analysis.get("needs_review") else 0,
+                        analysis.get("needs_review_reason") or "",
                         "pending",
                         json.dumps(analysis.get("aspect_sentiments") or {}, ensure_ascii=False),
                         json.dumps(analysis["themes"], ensure_ascii=False),
@@ -229,17 +741,49 @@ class VocStore:
                     ),
                 )
 
-            for row in manifest.quarantined_rows:
+            # 5. Insert quarantined rows (DAT 03: STILL run deterministic priority scan on parseable text!)
+            for row in final_quarantined_rows:
+                raw_text = row.get("text") or ""
+                p_flags, p_evidence = scan_priority_only(raw_text, config_dir=self.config_dir) if raw_text else ([], [])
+                chash = compute_content_hash(row)
+                conn.execute(
+                    """
+                    INSERT INTO raw_records (
+                        batch_id, record_id, record_version, schema_name,
+                        raw_text, excluded_text, quote_strip_version,
+                        raw_row_json, content_hash, received_at
+                    ) VALUES (?, ?, ?, ?, ?, '', '', ?, ?, ?)
+                    """,
+                    (
+                        batch_id,
+                        (row.get("record_id") or "").strip(),
+                        (row.get("record_version") or "").strip(),
+                        schema_name,
+                        raw_text,
+                        json.dumps({k: v for k, v in row.items() if k != "_reason"}, ensure_ascii=False),
+                        chash,
+                        created_at,
+                    ),
+                )
                 conn.execute(
                     """
                     INSERT INTO items (
                         batch_id, record_id, record_version, schema_name,
-                        source_system, event_time, channel, author_role,
-                        customer_key, case_key, text, rating, access_label,
+                        source_system, event_time, extraction_time, import_time,
+                        channel, author_role, customer_key, case_key,
+                        text, rating, access_label,
+                        product_id, site, case_status, thread_id, audience,
+                        is_forwarded, quoted_history_flag, question_id, rating_scale,
+                        content_hash, excluded_text, is_stale, token_estimate, ai_held_reason,
+                        is_latest_version, is_deleted, deleted_in_batch,
                         status, quarantine_reason, themes_json,
                         priority_flags_json, evidence_json, sentiment_hint,
-                        review_status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        needs_review, needs_review_reason, review_status
+                    ) VALUES (
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 0, ?, '', 1, 0, '',
+                        'quarantined', ?, '[]', ?, ?, 'neutral', 1, ?, 'pending'
+                    )
                     """,
                     (
                         batch_id,
@@ -248,41 +792,69 @@ class VocStore:
                         schema_name,
                         (row.get("source_system") or "").strip(),
                         (row.get("event_time") or "").strip(),
+                        (row.get("extraction_time") or "").strip(),
+                        (row.get("import_time") or "").strip() or created_at,
                         (row.get("channel") or "").strip(),
                         (row.get("author_role") or "").strip(),
                         (row.get("customer_key") or "").strip(),
                         (row.get("case_key") or "").strip(),
-                        row.get("text") or "",
+                        raw_text,
                         (row.get("rating") or "").strip(),
                         (row.get("access_label") or "").strip(),
-                        "quarantined",
+                        (row.get("product_id") or "").strip(),
+                        (row.get("site") or "").strip(),
+                        (row.get("case_status") or "").strip(),
+                        (row.get("thread_id") or "").strip(),
+                        (row.get("audience") or "").strip(),
+                        str(row.get("is_forwarded") or "").strip(),
+                        str(row.get("quoted_history_flag") or "").strip(),
+                        (row.get("question_id") or "").strip(),
+                        (row.get("rating_scale") or "").strip(),
+                        chash,
+                        estimate_tokens(raw_text),
                         row.get("_reason") or "unknown",
-                        "[]",
-                        "[]",
-                        "[]",
-                        "neutral",
-                        "pending",
+                        json.dumps(p_flags, ensure_ascii=False),
+                        json.dumps(p_evidence, ensure_ascii=False),
+                        row.get("_reason") or "quarantined",
                     ),
                 )
 
+            if source_corrections:
+                self._invalidate_active_reports(
+                    conn,
+                    "SOURCE_CORRECTION",
+                    f"Cập nhật phiên bản mới cho {len(source_corrections)} bản ghi (batch {batch_id})",
+                    actor=actor,
+                    record_id=",".join(c[0] for c in source_corrections[:10]),
+                    batch_id=batch_id,
+                )
+
+        manifest.accepted_rows = [r for r, _ in final_accepted_rows]
+        manifest.quarantined_rows = final_quarantined_rows
+
         with self._connect() as conn:
             created_rows = [
-                self._serialize_item(r)
+                self._serialize_item(r, role="admin")
                 for r in conn.execute(
                     "SELECT * FROM items WHERE batch_id = ? ORDER BY id ASC",
                     (batch_id,),
                 ).fetchall()
             ]
 
+        summary_dict = manifest.summary()
+        summary_dict["cross_batch_duplicates"] = cross_batch_duplicates
+        summary_dict["stale_count"] = stale_count
+        summary_dict["source_corrections"] = len(source_corrections)
+
         return {
             "batch_id": batch_id,
-            "manifest": manifest.summary(),
+            "manifest": summary_dict,
             "reconciled": manifest.reconcile(),
             "units": count_units(manifest.accepted_rows),
             "created_items": created_rows,
         }
 
-    def ingest_csv_text(self, csv_text, schema_name, source_name="upload.csv"):
+    def ingest_csv_text(self, csv_text, schema_name, source_name="upload.csv", tombstones=None, actor="system"):
         if schema_name not in SCHEMAS:
             raise ValueError(f"Schema không hợp lệ: {schema_name}")
         cleaned = csv_text.lstrip("\ufeff")
@@ -290,9 +862,9 @@ class VocStore:
         missing = [c for c in SCHEMAS[schema_name] if c not in (reader.fieldnames or [])]
         if missing:
             raise ValueError(f"Thiếu cột: {missing}")
-        return self.ingest_rows(list(reader), schema_name, source_name=source_name)
+        return self.ingest_rows(list(reader), schema_name, source_name=source_name, tombstones=tombstones, actor=actor)
 
-    def ingest_single_feedback(self, payload, source_name="web_form"):
+    def ingest_single_feedback(self, payload, source_name="web_form", actor="system"):
         schema_name = (payload.get("schema") or "service_case_feedback").strip()
         if schema_name not in SCHEMAS:
             raise ValueError(f"Schema không hợp lệ: {schema_name}")
@@ -305,7 +877,7 @@ class VocStore:
             "record_version": str(payload.get("record_version") or "1").strip(),
             "source_system": (payload.get("source_system") or source_name).strip(),
             "event_time": (payload.get("event_time") if "event_time" in payload else now) or "",
-            "extraction_time": now,
+            "extraction_time": (payload.get("extraction_time") or now).strip(),
             "import_time": now,
             "channel": (payload.get("channel") or "web").strip(),
             "author_role": (payload.get("author_role") or "customer").strip(),
@@ -322,10 +894,15 @@ class VocStore:
             row["product_id"] = (payload.get("product_id") or "").strip()
             row["site"] = (payload.get("site") or "").strip()
             row["case_status"] = (payload.get("case_status") or "open").strip()
+        elif schema_name == "curated_correspondence":
+            row["thread_id"] = (payload.get("thread_id") or "").strip()
+            row["audience"] = (payload.get("audience") or "").strip()
+            row["is_forwarded"] = str(payload.get("is_forwarded") or "").strip()
+            row["quoted_history_flag"] = str(payload.get("quoted_history_flag") or "").strip()
 
-        return self.ingest_rows([row], schema_name, source_name=source_name)
+        return self.ingest_rows([row], schema_name, source_name=source_name, actor=actor)
 
-    def load_sample_data(self, sample_dir=None):
+    def load_sample_data(self, sample_dir=None, actor="system"):
         base = Path(sample_dir) if sample_dir else DEFAULT_SAMPLE_DIR
         results = []
         mapping = [
@@ -337,10 +914,23 @@ class VocStore:
             path = base / filename
             if path.exists():
                 csv_text = path.read_text(encoding="utf-8-sig")
-                results.append(self.ingest_csv_text(csv_text, schema_name, source_name=filename))
+                results.append(self.ingest_csv_text(csv_text, schema_name, source_name=filename, actor=actor))
         return results
 
-    def _serialize_item(self, row):
+    def _serialize_item(self, row, role="admin"):
+        allow_case_preview = _can_view_restricted(role)
+        raw_text = row["text"]
+        evidence = json.loads(row["evidence_json"])
+        if not allow_case_preview:
+            display_text = mask_pii(raw_text)
+            customer_key = "[REDACTED]" if (row["customer_key"] or "").strip() else ""
+            case_key = "[REDACTED]" if (row["case_key"] or "").strip() else ""
+            evidence = [{**e, "quote": mask_pii(e.get("quote") or "")} for e in evidence]
+        else:
+            display_text = raw_text
+            customer_key = row["customer_key"]
+            case_key = row["case_key"]
+
         return {
             "id": row["id"],
             "batch_id": row["batch_id"],
@@ -349,19 +939,35 @@ class VocStore:
             "schema_name": row["schema_name"],
             "source_system": row["source_system"],
             "event_time": row["event_time"],
+            "extraction_time": row["extraction_time"],
+            "import_time": row["import_time"],
             "channel": row["channel"],
             "author_role": row["author_role"],
-            "customer_key": row["customer_key"],
-            "case_key": row["case_key"],
-            "text": row["text"],
+            "customer_key": customer_key,
+            "case_key": case_key,
+            "text": display_text,
             "rating": row["rating"],
             "access_label": row["access_label"],
+            "product_id": row["product_id"],
+            "site": row["site"],
+            "case_status": row["case_status"],
+            "thread_id": row["thread_id"],
+            "audience": row["audience"],
+            "is_forwarded": row["is_forwarded"],
+            "quoted_history_flag": row["quoted_history_flag"],
+            "question_id": row["question_id"],
+            "rating_scale": row["rating_scale"],
+            "is_stale": bool(row["is_stale"]),
+            "token_estimate": row["token_estimate"],
+            "ai_held_reason": row["ai_held_reason"],
             "status": row["status"],
             "quarantine_reason": row["quarantine_reason"],
             "themes": json.loads(row["themes_json"]),
             "priority_flags": json.loads(row["priority_flags_json"]),
-            "evidence": json.loads(row["evidence_json"]),
+            "evidence": evidence,
             "sentiment_hint": row["sentiment_hint"],
+            "needs_review": bool(row["needs_review"]),
+            "needs_review_reason": row["needs_review_reason"],
             "review_status": row["review_status"],
             "review_note": row["review_note"],
             "reviewed_at": row["reviewed_at"],
@@ -372,6 +978,7 @@ class VocStore:
             "predicted_themes": json.loads(row["predicted_themes_json"] or "[]"),
             "predicted_aspect_sentiments": json.loads(row["predicted_aspect_sentiments_json"] or "{}"),
             "adjudication_status": row["adjudication_status"] or "resolved",
+            "case_preview_redacted": not allow_case_preview,
         }
 
     def list_items(
@@ -382,11 +989,13 @@ class VocStore:
         review_status=None,
         search=None,
         schema_name=None,
-        role="admin",
+        role="analyst",
         abstention_only=False,
         adjudication_status=None,
+        limit=None,
+        offset=0,
     ):
-        query = "SELECT * FROM items WHERE 1=1"
+        query = "SELECT * FROM items WHERE is_deleted = 0 AND is_latest_version = 1"
         params = []
         if not _can_view_restricted(role):
             query += " AND LOWER(access_label) != 'restricted'"
@@ -405,7 +1014,7 @@ class VocStore:
         query += " ORDER BY id DESC"
 
         with self._connect() as conn:
-            rows = [self._serialize_item(r) for r in conn.execute(query, params).fetchall()]
+            rows = [self._serialize_item(r, role=role) for r in conn.execute(query, params).fetchall()]
 
         if priority_only:
             rows = [r for r in rows if r["priority_flags"]]
@@ -422,6 +1031,10 @@ class VocStore:
                 or q in r["customer_key"].lower()
                 or q in r["case_key"].lower()
             ]
+        if offset and offset > 0:
+            rows = rows[int(offset) :]
+        if limit is not None and int(limit) > 0:
+            rows = rows[: int(limit)]
         return rows
 
     def update_themes(
@@ -430,19 +1043,23 @@ class VocStore:
         themes,
         sentiment_hint=None,
         reason="",
-        role="admin",
+        role="analyst",
         aspect_sentiments=None,
         adjudication_status=None,
+        actor_username="",
     ):
         if not isinstance(themes, list):
             raise ValueError("themes phải là danh sách.")
         cleaned = [str(t).strip() for t in themes if str(t).strip()]
         valid_sentiments = {"negative", "positive", "mixed", "neutral"}
         override_reason = (reason or "").strip()
-        override_role = (role or "admin").strip().lower()
+        override_role = (role or "analyst").strip().lower()
         now = _utc_now()
         with self._connect() as conn:
-            row = conn.execute("SELECT * FROM items WHERE id = ?", (int(item_id),)).fetchone()
+            row = conn.execute(
+                "SELECT * FROM items WHERE id = ? AND is_deleted = 0",
+                (int(item_id),),
+            ).fetchone()
             if not row:
                 raise KeyError(f"Không tìm thấy item id={item_id}")
             if not _can_view_restricted(override_role) and (row["access_label"] or "").strip().lower() == "restricted":
@@ -469,11 +1086,14 @@ class VocStore:
                     raise ValueError(f"Trạng thái trọng tài không hợp lệ: {adjudication_status}")
                 next_adj = adj_clean
 
+            needs_rev = 1 if (len(cleaned) == 0 or len(cleaned) > 5) else 0
+            needs_rev_reason = "no_supported_theme" if len(cleaned) == 0 else ("exceeds_five_themes" if len(cleaned) > 5 else "")
+
             conn.execute(
                 """
                 UPDATE items
                 SET themes_json = ?, sentiment_hint = ?, aspect_sentiments_json = ?,
-                    adjudication_status = ?,
+                    adjudication_status = ?, needs_review = ?, needs_review_reason = ?,
                     override_reason = ?, override_by_role = ?, override_at = ?
                 WHERE id = ?
                 """,
@@ -482,18 +1102,35 @@ class VocStore:
                     next_sentiment,
                     json.dumps(next_aspects, ensure_ascii=False),
                     next_adj,
+                    needs_rev,
+                    needs_rev_reason,
                     override_reason,
                     override_role,
                     now,
                     int(item_id),
                 ),
             )
+            # DAT 08 / INS 05: Label corrections invalidate active reports
+            self._invalidate_active_reports(
+                conn,
+                "LABEL_OVERRIDE",
+                f"Sửa nhãn bản ghi {row['record_id']}: {override_reason or 'manual_override'}",
+                actor=actor_username or override_role,
+                record_id=row["record_id"],
+            )
             updated = conn.execute("SELECT * FROM items WHERE id = ?", (int(item_id),)).fetchone()
-        return self._serialize_item(updated)
+        return self._serialize_item(updated, role=override_role)
 
-    def get_theme_evaluation(self, role="admin"):
-        """Compare initial predicted themes/aspects against human-edited labels (AT 01 / AT 02)."""
-        items = self.list_items(status="accepted", role=role)
+    def get_theme_evaluation(self, role="analyst"):
+        """Compare predicted themes against ONLY human-reviewed/edited live items (never untouched rows).
+
+        Note: This is live override agreement monitoring, NOT the independent frozen holdout AT 01/02 test.
+        """
+        all_accepted = self.list_items(status="accepted", role=role)
+        reviewed_items = [
+            i for i in all_accepted
+            if (i.get("override_at") or "").strip() or i.get("review_status") == "approved"
+        ]
         taxonomy = load_taxonomy(self.config_dir)
         theme_names = [t["theme_name"] for t in taxonomy] or [
             "response_time",
@@ -508,7 +1145,7 @@ class VocStore:
         f1_values = []
         for t in theme_names:
             tp = fp = fn = pos_cnt = neg_cnt = 0
-            for item in items:
+            for item in reviewed_items:
                 gold = set(item["themes"])
                 pred = set(item["predicted_themes"] or [])
                 if t in gold and t in pred:
@@ -543,11 +1180,13 @@ class VocStore:
             })
 
         macro_f1 = round(sum(f1_values) / len(f1_values), 3) if f1_values else 0.0
-        abstention_count = sum(1 for i in items if not i["themes"])
-        unresolved_count = sum(1 for i in items if i["adjudication_status"] == "unresolved")
-        overridden_count = sum(1 for i in items if i["override_at"])
+        abstention_count = sum(1 for i in all_accepted if not i["themes"])
+        unresolved_count = sum(1 for i in all_accepted if i["adjudication_status"] == "unresolved")
+        overridden_count = sum(1 for i in all_accepted if i["override_at"])
         return {
-            "evaluated_items": len(items),
+            "evaluation_scope": "live_human_reviewed_subset_not_holdout",
+            "total_accepted_items": len(all_accepted),
+            "evaluated_items": len(reviewed_items),
             "macro_f1": macro_f1,
             "abstention_count": abstention_count,
             "unresolved_count": unresolved_count,
@@ -555,7 +1194,7 @@ class VocStore:
             "themes": per_theme,
         }
 
-    def update_review(self, item_id, review_status, review_note=""):
+    def update_review(self, item_id, review_status, review_note="", role="reviewer"):
         if review_status not in {"pending", "approved", "rejected"}:
             raise ValueError(f"Trạng thái duyệt không hợp lệ: {review_status}")
         reviewed_at = "" if review_status == "pending" else _utc_now()
@@ -564,26 +1203,31 @@ class VocStore:
                 """
                 UPDATE items
                 SET review_status = ?, review_note = ?, reviewed_at = ?
-                WHERE id = ?
+                WHERE id = ? AND is_deleted = 0
                 """,
                 (review_status, (review_note or "").strip(), reviewed_at, int(item_id)),
             )
             if cur.rowcount == 0:
                 raise KeyError(f"Không tìm thấy item id={item_id}")
             row = conn.execute("SELECT * FROM items WHERE id = ?", (int(item_id),)).fetchone()
-        return self._serialize_item(row)
+        return self._serialize_item(row, role=role)
 
-    def get_summary(self, role="admin"):
+    def get_summary(self, role="analyst", view_mode="shared"):
         allow_restricted = _can_view_restricted(role)
+        # SEC 04: Analysts ALWAYS get shared disclosure-controlled mode server-side
+        enforce_shared = True if not allow_restricted else (str(view_mode or "shared").strip().lower() != "internal")
+
         with self._connect() as conn:
             batches = [dict(r) for r in conn.execute("SELECT * FROM batches ORDER BY created_at DESC").fetchall()]
             if allow_restricted:
-                all_items = [self._serialize_item(r) for r in conn.execute("SELECT * FROM items").fetchall()]
+                raw_rows = conn.execute(
+                    "SELECT * FROM items WHERE is_deleted = 0 AND is_latest_version = 1"
+                ).fetchall()
             else:
-                all_items = [
-                    self._serialize_item(r)
-                    for r in conn.execute("SELECT * FROM items WHERE LOWER(access_label) != 'restricted'").fetchall()
-                ]
+                raw_rows = conn.execute(
+                    "SELECT * FROM items WHERE is_deleted = 0 AND is_latest_version = 1 AND LOWER(access_label) != 'restricted'"
+                ).fetchall()
+            all_items = [self._serialize_item(r, role="admin") for r in raw_rows]
 
         accepted = [i for i in all_items if i["status"] == "accepted"]
         quarantined = [i for i in all_items if i["status"] == "quarantined"]
@@ -683,6 +1327,7 @@ class VocStore:
             "period_differencing_safe": period_diff_safe,
             "periods": period_stats,
             "quote_preview_allowed": allow_restricted,
+            "shared_mode_enforced": enforce_shared,
             "quote_policy_note": "5 khách hàng không làm trích dẫn nguyên văn trở nên an toàn; cần quyền case riêng (Reviewer/Admin) để xem trích dẫn gốc.",
         }
 
@@ -714,10 +1359,14 @@ class VocStore:
             "duplicate_retries": sum(b["duplicate_retries"] for b in batches),
             "unknown_date": sum(1 for i in accepted if not i["event_time"]),
             "unanalyzed": sum(b["unanalyzed"] for b in batches),
+            "stale_items": sum(1 for i in accepted if i["is_stale"]),
+            "denominator_accepted": len(accepted),
+            "denominator_total_active_with_quarantine": len(accepted) + len(quarantined),
         }
 
-        return {
+        summary = {
             "role": role,
+            "view_mode": "shared" if enforce_shared else "internal",
             "can_view_restricted": allow_restricted,
             "disclosure_ok": disclosure["overall_threshold_met"],
             "disclosure": disclosure,
@@ -732,9 +1381,10 @@ class VocStore:
             "quarantine_reasons": quarantine_reasons,
             "recent_batches": batches[:10],
         }
+        return _apply_sec04_summary_masking(summary, enforce_shared=enforce_shared)
 
-    def create_report(self, title, notes="", role="admin"):
-        summary = self.get_summary(role=role)
+    def create_report(self, title, notes="", role="analyst"):
+        summary = self.get_summary(role=role, view_mode="shared")
         allow_quotes = _can_view_restricted(role)
         permitted_items = self.list_items(status="accepted", role=role)
         citations = [
@@ -746,7 +1396,7 @@ class VocStore:
                 "case_key": i["case_key"] or "unknown",
                 "themes": i["themes"],
                 "priority_flags": i["priority_flags"],
-                "text": i["text"] if allow_quotes else "[SEC 04: Trích dẫn nguyên văn bị ẩn - cần quyền case riêng (Reviewer/Admin)]",
+                "text": mask_pii(i["text"]) if allow_quotes else "[SEC 04: Trích dẫn nguyên văn bị ẩn - cần quyền case riêng (Reviewer/Admin)]",
                 "quote_redacted": not allow_quotes,
                 "review_status": i["review_status"],
             }
@@ -754,13 +1404,20 @@ class VocStore:
         ]
         now = _utc_now()
         report_title = (title or "").strip() or f"Báo cáo VoC ({now[:10]})"
+        watermark = {
+            "created_at": now,
+            "batches": summary["manifest"]["batches"],
+            "accepted": summary["manifest"]["accepted"],
+            "role_scope": role,
+        }
         with self._connect() as conn:
             cur = conn.execute(
                 """
                 INSERT INTO reports (
                     title, created_at, created_by_role, status,
-                    summary_json, citations_json, notes, updated_at
-                ) VALUES (?, ?, ?, 'draft', ?, ?, ?, ?)
+                    summary_json, citations_json, notes, updated_at,
+                    data_watermark_json, superseded_at, superseded_reason
+                ) VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, '', '')
                 """,
                 (
                     report_title,
@@ -770,14 +1427,17 @@ class VocStore:
                     json.dumps(citations, ensure_ascii=False),
                     (notes or "").strip(),
                     now,
+                    json.dumps(watermark, ensure_ascii=False),
                 ),
             )
             row = conn.execute("SELECT * FROM reports WHERE id = ?", (cur.lastrowid,)).fetchone()
         return self._serialize_report(row, role=role)
 
-    def _serialize_report(self, row, role="admin"):
+    def _serialize_report(self, row, role="analyst"):
         allow_quotes = _can_view_restricted(role)
         raw_citations = json.loads(row["citations_json"])
+        raw_summary = json.loads(row["summary_json"])
+        safe_summary = _apply_sec04_summary_masking(raw_summary, enforce_shared=True)
         if allow_quotes:
             citations = raw_citations
         else:
@@ -797,32 +1457,46 @@ class VocStore:
             "created_at": row["created_at"],
             "created_by_role": row["created_by_role"],
             "status": row["status"],
-            "summary": json.loads(row["summary_json"]),
+            "summary": safe_summary,
             "citations": citations,
             "notes": row["notes"],
             "updated_at": row["updated_at"],
+            "data_watermark": json.loads(row["data_watermark_json"] or "{}"),
+            "superseded_at": row["superseded_at"] or "",
+            "superseded_reason": row["superseded_reason"] or "",
         }
 
-    def list_reports(self, role="admin"):
+    def list_reports(self, role="analyst"):
         with self._connect() as conn:
             rows = conn.execute("SELECT * FROM reports ORDER BY id DESC").fetchall()
         return [self._serialize_report(r, role=role) for r in rows]
 
-    def update_report_status(self, report_id, status, notes=None):
-        if status not in {"draft", "under_review", "approved", "rejected", "superseded"}:
+    def update_report_status(self, report_id, status, notes=None, role="reviewer"):
+        if status not in ALLOWED_REPORT_TRANSITIONS:
             raise ValueError(f"Trạng thái báo cáo không hợp lệ: {status}")
         now = _utc_now()
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM reports WHERE id = ?", (int(report_id),)).fetchone()
             if not row:
                 raise KeyError(f"Không tìm thấy báo cáo id={report_id}")
+            current = row["status"]
+            if status != current and status not in ALLOWED_REPORT_TRANSITIONS.get(current, set()):
+                raise ValueError(
+                    f"Không được phép chuyển trạng thái báo cáo từ '{current}' sang '{status}' (INS 05)."
+                )
             next_notes = row["notes"] if notes is None else (notes or "").strip()
+            superseded_at = now if status == "superseded" else (row["superseded_at"] or "")
+            superseded_reason = (next_notes or "manual_superseded") if status == "superseded" else (row["superseded_reason"] or "")
             conn.execute(
-                "UPDATE reports SET status = ?, notes = ?, updated_at = ? WHERE id = ?",
-                (status, next_notes, now, int(report_id)),
+                """
+                UPDATE reports
+                SET status = ?, notes = ?, updated_at = ?, superseded_at = ?, superseded_reason = ?
+                WHERE id = ?
+                """,
+                (status, next_notes, now, superseded_at, superseded_reason, int(report_id)),
             )
             updated = conn.execute("SELECT * FROM reports WHERE id = ?", (int(report_id),)).fetchone()
-        return self._serialize_report(updated)
+        return self._serialize_report(updated, role=role)
 
     def list_actions(self):
         with self._connect() as conn:
@@ -854,14 +1528,16 @@ class VocStore:
         return dict(row)
 
     def update_action_status(self, action_id, status, outcome_note=None):
-        if status not in {"proposed", "accepted", "deferred", "rejected", "completed"}:
+        if status not in {"proposed", "accepted", "deferred", "rejected", "implemented", "outcome_reviewed", "completed"}:
             raise ValueError(f"Trạng thái hành động không hợp lệ: {status}")
         with self._connect() as conn:
             existing = conn.execute("SELECT * FROM action_proposals WHERE id = ?", (int(action_id),)).fetchone()
             if not existing:
                 raise KeyError(f"Không tìm thấy hành động id={action_id}")
             next_outcome = existing["outcome_note"] if outcome_note is None else (outcome_note or "").strip()
-            completed_at = _utc_now() if status == "completed" else ""
+            if status == "outcome_reviewed" and not next_outcome:
+                raise ValueError("Trạng thái outcome_reviewed bắt buộc phải có bằng chứng kết quả (INS 07).")
+            completed_at = _utc_now() if status in {"completed", "implemented", "outcome_reviewed"} else ""
             conn.execute(
                 """
                 UPDATE action_proposals

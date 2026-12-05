@@ -77,9 +77,13 @@ async function refreshReports() {
       const statusCls =
         r.status === "approved"
           ? "badge-status-approved"
-          : r.status === "rejected"
+          : r.status === "rejected" || r.status === "superseded"
             ? "badge-status-rejected"
             : "badge-quarantine";
+
+      const supersededBanner = r.status === "superseded"
+        ? `<div class="filter-bar" style="border-color:var(--red); color:var(--red); background:var(--red-dim);">SUPERSEDED (${escapeHtml(r.superseded_at || "")}): ${escapeHtml(r.superseded_reason || "Dữ liệu nguồn/nhãn đã thay đổi (DAT 08 / INS 05)")}</div>`
+        : "";
 
       const citationsHtml = (r.citations || []).slice(0, 6).map((c) => `
         <div class="item-text" style="margin-bottom:6px; font-size:12px;">
@@ -105,12 +109,13 @@ async function refreshReports() {
               SEC 04: ${d.overall_threshold_met ? "PASS" : "SUPPRESSED (<5)"}
             </span>
           </div>
+          ${supersededBanner}
           ${r.notes ? `<p class="subtitle" style="margin-bottom:10px;"><strong>Ghi chú:</strong> ${escapeHtml(r.notes)}</p>` : ""}
           ${citationsHtml || '<div class="empty-state">Không có trích dẫn.</div>'}
           <div class="review-bar">
-            <button class="btn btn-warn btn-sm" data-rstatus="under_review" data-rid="${r.id}">Gửi duyệt</button>
-            <button class="btn btn-ok btn-sm" data-rstatus="approved" data-rid="${r.id}" ${canApprove ? "" : 'disabled title="Chỉ Reviewer/Admin được phê duyệt"'}>Phê duyệt (Reviewer)</button>
-            <button class="btn btn-danger btn-sm" data-rstatus="rejected" data-rid="${r.id}" ${canApprove ? "" : 'disabled title="Chỉ Reviewer/Admin được từ chối"'}>Từ chối</button>
+            <button class="btn btn-warn btn-sm" data-rstatus="under_review" data-rid="${r.id}" ${r.status === "draft" ? "" : "disabled"}>Gửi duyệt</button>
+            <button class="btn btn-ok btn-sm" data-rstatus="approved" data-rid="${r.id}" ${canApprove && r.status === "under_review" ? "" : 'disabled title="Chỉ Reviewer/Admin phê duyệt báo cáo ở trạng thái under_review"'}>Phê duyệt (Reviewer)</button>
+            <button class="btn btn-danger btn-sm" data-rstatus="rejected" data-rid="${r.id}" ${canApprove && r.status === "under_review" ? "" : 'disabled title="Chỉ Reviewer/Admin từ chối báo cáo ở trạng thái under_review"'}>Từ chối</button>
             <button class="btn btn-secondary btn-sm" data-export-rid="${r.id}">Tải Markdown</button>
             <button class="btn btn-secondary btn-sm" data-export-csv="${r.id}">Tải CSV</button>
             <button class="btn btn-secondary btn-sm" data-print-report="${r.id}">In / Lưu PDF</button>

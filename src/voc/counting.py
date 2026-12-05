@@ -1,4 +1,10 @@
 """Đếm xác định (DAT 05-07, ANL 07). Không dùng LLM cho bất kỳ con số nào."""
+from decimal import Decimal, ROUND_HALF_UP
+
+
+def _round_half_up_1(value):
+    """Làm tròn 1 chữ số thập phân theo quy tắc nửa lên (docs/counting-policy.md)."""
+    return float(Decimal(str(value)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
 def count_units(rows):
@@ -20,7 +26,7 @@ def theme_share(labels_per_item, theme, denominator):
     if denominator <= 0:
         return None
     hits = sum(1 for labels in labels_per_item if theme in labels)
-    return round(100 * hits / denominator, 1)
+    return _round_half_up_1(100 * hits / denominator)
 
 
 def nps(ratings):
@@ -36,4 +42,4 @@ def nps(ratings):
     n = len(valid)
     promoters = sum(1 for v in valid if v >= 9)
     detractors = sum(1 for v in valid if v <= 6)
-    return round(100 * promoters / n - 100 * detractors / n, 1)
+    return _round_half_up_1(100 * promoters / n - 100 * detractors / n)

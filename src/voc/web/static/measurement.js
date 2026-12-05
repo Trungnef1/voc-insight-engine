@@ -1,8 +1,20 @@
 async function refreshMeasurement() {
   try {
-    const summary = await api("/api/summary");
-    const sharedMode = document.getElementById("toggle-shared-mode").checked;
+    const toggleEl = document.getElementById("toggle-shared-mode");
+    const requestedMode = toggleEl.checked ? "shared" : "internal";
+    const summary = await api(`/api/summary?mode=${requestedMode}`);
 
+    // SEC 04: Analyst cannot disable shared mode (server enforces shared regardless)
+    if (!summary.can_view_restricted) {
+      toggleEl.checked = true;
+      toggleEl.disabled = true;
+      toggleEl.title = "SEC 04: Vai trò Analyst luôn bị cưỡng chế chế độ chia sẻ ở phía server.";
+    } else {
+      toggleEl.disabled = false;
+      toggleEl.title = "";
+    }
+
+    const sharedEnforced = summary.view_mode === "shared";
     renderSec04Grid("sec04-grid", summary.disclosure);
 
     document.getElementById("m-items").textContent = summary.units.items;
@@ -17,16 +29,16 @@ async function refreshMeasurement() {
 
     const tbody = document.getElementById("theme-table-body");
     tbody.innerHTML = summary.themes.map((t) => {
-      const hide = sharedMode && t.suppressed;
+      const hidden = t.count === null || (sharedEnforced && t.suppressed);
       const statusBadge = t.suppressed
         ? `<span class="badge badge-quarantine">SUPPRESSED (${escapeHtml(t.suppression_reason)})</span>`
         : `<span class="badge badge-status-approved">OK</span>`;
       return `
         <tr>
           <td>${escapeHtml(getThemeLabel(t.theme_name))}</td>
-          <td class="mono">${hide ? "[HIDDEN]" : t.count}</td>
-          <td class="mono">${hide ? "[HIDDEN]" : (t.share_pct === null ? "N/A" : `${t.share_pct}%`)}</td>
-          <td class="mono">${hide ? "< 5 / COMP" : t.distinct_customers}</td>
+          <td class="mono">${hidden ? "[SUPPRESSED]" : t.count}</td>
+          <td class="mono">${hidden ? "[SUPPRESSED]" : (t.share_pct === null ? "N/A" : `${t.share_pct}%`)}</td>
+          <td class="mono">${hidden ? "< 5 / COMP" : t.distinct_customers}</td>
           <td>${statusBadge}</td>
         </tr>
       `;
@@ -40,7 +52,7 @@ async function refreshMeasurement() {
       pBody.innerHTML = periods.map((p) => `
         <tr>
           <td class="mono">${escapeHtml(p.period)}</td>
-          <td class="mono">${sharedMode && p.suppressed ? "[HIDDEN]" : p.distinct_customers}</td>
+          <td class="mono">${p.distinct_customers === null ? "[SUPPRESSED]" : p.distinct_customers}</td>
           <td>${p.suppressed ? '<span class="badge badge-quarantine">BLOCKED (&lt; 5)</span>' : '<span class="badge badge-status-approved">PASS</span>'}</td>
           <td>${p.diff_safe ? '<span class="badge badge-status-approved">SAFE</span>' : '<span class="badge badge-quarantine">DIFF_RISK</span>'}</td>
         </tr>

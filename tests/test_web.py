@@ -34,6 +34,22 @@ class WebAppTests(unittest.TestCase):
         self.opener = build_opener(ProxyHandler({}))
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
+        self._tokens = {
+            "admin": self._login("admin", "admin123"),
+            "reviewer": self._login("reviewer", "reviewer123"),
+            "analyst": self._login("analyst", "analyst123"),
+        }
+
+    def _login(self, username, password):
+        data = json.dumps({"username": username, "password": password}).encode("utf-8")
+        req = Request(
+            f"{self.base_url}/api/auth/login",
+            data=data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.opener.open(req) as resp:
+            return json.loads(resp.read().decode("utf-8"))["token"]
 
     def tearDown(self):
         self.server.shutdown()
@@ -43,7 +59,9 @@ class WebAppTests(unittest.TestCase):
 
     def _request(self, method, path, payload=None, role="admin"):
         data = None
-        headers = {"X-Voc-Role": role}
+        headers = {}
+        if role:
+            headers["Authorization"] = f"Bearer {self._tokens[role]}"
         if payload is not None:
             data = json.dumps(payload).encode("utf-8")
             headers["Content-Type"] = "application/json"
@@ -189,7 +207,13 @@ class WebAppTests(unittest.TestCase):
         self.assertTrue(rep["citations"][0]["quote_redacted"])
         self.assertIn("SEC 04", rep["citations"][0]["text"])
 
-        # Analyst cannot approve report (403), Reviewer can (200)
+        # Analyst moves draft -> under_review, cannot approve (403); Reviewer can approve (200)
+        status, ur_rep = self._request(
+            "POST", f"/api/reports/{rep['id']}/status", {"status": "under_review"}, role="analyst"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(ur_rep["status"], "under_review")
+
         with self.assertRaises(HTTPError) as ctx:
             self._request("POST", f"/api/reports/{rep['id']}/status", {"status": "approved"}, role="analyst")
         self.assertEqual(ctx.exception.code, 403)
@@ -404,14 +428,15 @@ class WebAppTests(unittest.TestCase):
         _, unresolved = self._request("GET", "/api/items?status=accepted&adjudication_status=unresolved")
         self.assertEqual([i["id"] for i in unresolved["items"]], [abs_id])
 
-        # 4. Evaluation endpoint reports macro_f1, abstention_count, unresolved_count
+        # 4. Evaluation endpoint reports ONLY human-reviewed subset (no fake 1.0 on untouched items)
         status, ev = self._request("GET", "/api/evaluation")
         self.assertEqual(status, 200)
-        self.assertEqual(ev["evaluated_items"], 2)
+        self.assertEqual(ev["evaluation_scope"], "live_human_reviewed_subset_not_holdout")
+        self.assertEqual(ev["total_accepted_items"], 2)
+        self.assertEqual(ev["evaluated_items"], 1)
         self.assertEqual(ev["abstention_count"], 0)
         self.assertEqual(ev["unresolved_count"], 1)
         self.assertEqual(ev["overridden_count"], 1)
-        self.assertGreater(ev["macro_f1"], 0.0)
 
     def test_compliance_mapping_api(self):
         status, data = self._request("GET", "/api/compliance")

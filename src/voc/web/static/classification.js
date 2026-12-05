@@ -22,14 +22,14 @@ function renderEvalPanel(evalData) {
 
   box.innerHTML = `
     <div class="eval-metrics">
-      <div><span>Macro F1 (máy vs chốt):</span> <strong>${evalData.macro_f1.toFixed(3)} (${macroPct}%)</strong></div>
+      <div><span>Live Reviewed Macro F1:</span> <strong>${evalData.evaluated_items > 0 ? `${evalData.macro_f1.toFixed(3)} (${macroPct}%)` : "N/A (0 ca đã chốt)"}</strong></div>
       <div><span>Chưa gán chủ đề (bỏ sót):</span> <strong>${evalData.abstention_count}</strong></div>
       <div><span>Chưa chốt (cần trọng tài):</span> <strong>${evalData.unresolved_count}</strong></div>
-      <div><span>Đã chỉnh sửa nhãn:</span> <strong>${evalData.overridden_count}/${evalData.evaluated_items}</strong></div>
+      <div><span>Đã kiểm duyệt / tổng live:</span> <strong>${evalData.evaluated_items}/${evalData.total_accepted_items ?? evalData.evaluated_items}</strong></div>
     </div>
     <div class="eval-theme-list">${rowsHtml}</div>
     <p class="subtitle" style="margin-top:8px; font-size:11px;">
-      Mục tiêu RFP: Macro F1 >= 0.85, mỗi chủ đề >= 0.75, tối thiểu 30 mẫu tích cực &amp; 30 tiêu cực cho mỗi chủ đề bắt buộc.
+      Chỉ đo trên tập live đã được reviewer chốt/sửa (không tự chấm 1.0 trên ca chưa duyệt). Đánh giá độc lập AT 01-03 chạy qua <code>python -m voc.cli eval-at03</code> / <code>evaluate</code>.
     </p>
   `;
 }
@@ -62,12 +62,14 @@ async function refreshClassify() {
     themeBox.innerHTML = summary.themes
       .map((t) => {
         const active = classifyState.theme === t.theme_name ? "active" : "";
-        const pct = t.share_pct === null ? 0 : t.share_pct;
+        const hidden = t.count === null;
+        const pct = hidden || t.share_pct === null ? 0 : t.share_pct;
+        const countLabel = hidden ? "[SUPPRESSED]" : `${t.count} (${pct}%)`;
         return `
         <button class="theme-row ${active}" data-theme="${escapeHtml(t.theme_name)}">
           <div class="theme-row-top">
             <span>${escapeHtml(getThemeLabel(t.theme_name))}</span>
-            <strong>${t.count} (${pct}%)</strong>
+            <strong>${countLabel}</strong>
           </div>
           <div class="theme-bar-bg"><div class="theme-bar-fill" style="width:${Math.min(pct, 100)}%"></div></div>
         </button>

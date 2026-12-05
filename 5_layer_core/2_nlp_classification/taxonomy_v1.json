@@ -1,65 +1,63 @@
 {
-  "taxonomy_version": "tax-v1.1.0-b2b",
+  "taxonomy_version": "tax-v0.1-canonical-synced",
+  "source_of_truth": "configs/taxonomy_v0.1.csv",
+  "note": "Synced to the canonical 6 B2B industrial themes in configs/taxonomy_v0.1.csv. Legacy consumer smartphone keywords removed. See 5_layer_core/DEPRECATED.md.",
   "themes": [
     {
-      "theme_id": "product_quality",
-      "label": "Chất lượng & Vận hành thiết bị",
-      "description": "Phản ánh về chất lượng phần cứng, động cơ, biến tần, độ êm/ồn, rung lắc, tài liệu kỹ thuật hoặc lỗi linh kiện.",
+      "theme_id": "response_time",
+      "label": "Thời gian phản hồi",
+      "description": "Khen/phàn nàn tốc độ trả lời của bộ phận",
+      "exclusions": "Chất lượng sản phẩm",
       "keywords": [
-        "pin", "màn hình", "camera", "loa", "wifi", "sóng", "vân tay", "cảm ứng",
-        "giật", "lag", "đơ", "treo", "rung lắc", "tiếng ồn", "độ ồn", "chạy êm",
-        "ổn định", "chất lượng", "bền", "mượt", "xịn", "tốt", "kém", "tệ", "xấu",
-        "hư", "hỏng", "lỗi", "tài liệu", "hướng dẫn", "hvac", "vận hành"
+        "trả lời", "phản hồi", "chậm", "lâu", "chưa ai", "hỗ trợ"
       ]
     },
     {
-      "theme_id": "delivery_leadtime",
-      "label": "Tiến độ giao hàng & Cung ứng",
-      "description": "Phản ánh về thời gian giao nhận, chậm tiến độ, xuất kho, CO/CQ, thiếu linh kiện hoặc lịch bàn giao.",
+      "theme_id": "quotation_clarity",
+      "label": "Rõ ràng báo giá",
+      "description": "Báo giá dễ hiểu, đủ hạng mục hay thiếu",
+      "exclusions": "Giá cao hay thấp",
       "keywords": [
-        "giao hàng", "giao hang", "giao nhận", "tiến độ", "chậm", "trễ", "tre ",
-        "đợi", "không có hàng", "thiếu hàng", "bàn giao", "vận chuyển", "đợt",
-        "xuất kho", "chứng từ", "co/cq", "manual", "lịch hẹn", "lich hen", "cuối tháng"
+        "báo giá", "hạng mục", "chi phí", "phần vận chuyển", "rõ ràng"
       ]
     },
     {
-      "theme_id": "pricing_quotation",
-      "label": "Báo giá & Thanh toán",
-      "description": "Trao đổi về giá cả, báo giá, hợp đồng, thuế, hóa đơn, khuyến mãi, thanh toán.",
+      "theme_id": "delivery_communication",
+      "label": "Thông tin giao hàng",
+      "description": "Cập nhật lịch giao, thông báo trễ hạn",
+      "exclusions": "Hư hỏng khi vận chuyển",
       "keywords": [
-        "giá", "báo giá", "chào giá", "tầm giá", "tiền", "thanh toán", "trả góp",
-        "khuyến mãi", "phiếu mua hàng", "giảm", "gói", "mua", "hóa đơn", "thuế",
-        "hiệu lực"
+        "giao hàng", "lịch giao", "trễ", "báo trước", "có hàng", "2 tuần"
       ]
     },
     {
-      "theme_id": "customer_service",
-      "label": "Thái độ & Quy trình CSKH",
-      "description": "Nhận xét về thái độ nhân viên, tư vấn, hotline, tốc độ phản hồi, đổi trả và quy trình phục vụ.",
+      "theme_id": "product_documentation",
+      "label": "Tài liệu sản phẩm",
+      "description": "Hướng dẫn, catalogue, chứng nhận",
+      "exclusions": "",
       "keywords": [
-        "nhân viên", "tư vấn", "nhiệt tình", "chu đáo", "phục vụ", "thái độ",
-        "phản hồi", "đổi trả", "tổng đài", "hotline", "nghe máy", "lừa",
-        "thất vọng", "vui vẻ", "dịch vụ"
+        "tài liệu", "hướng dẫn", "catalogue", "chứng nhận"
       ]
     },
     {
-      "theme_id": "technical_support",
-      "label": "Hỗ trợ kỹ thuật & Bảo hành",
-      "description": "Yêu cầu hỗ trợ kỹ thuật, bảo hành, bảo trì, cân chỉnh, sửa chữa, cài đặt, kiểm tra cách điện.",
+      "theme_id": "service_coordination",
+      "label": "Phối hợp dịch vụ",
+      "description": "Lịch kỹ thuật viên, hẹn lịch",
+      "exclusions": "",
       "keywords": [
-        "bảo hành", "bảo trì", "kỹ thuật", "sửa", "cập nhật", "phần mềm",
-        "tài khoản", "hack", "kết nối", "cài đặt", "chứng chỉ", "hỗ trợ",
-        "cân chỉnh", "cách điện", "biến tần", "khắc phục", "xử lý sự cố"
+        "kỹ thuật viên", "hẹn lịch", "bảo trì", "lắp đặt"
       ]
     },
     {
-      "theme_id": "safety_incident",
-      "label": "An toàn & Sự cố nghiêm trọng",
-      "description": "Cảnh báo quá nhiệt, nóng bất thường, cháy nổ, mùi khét, chập điện, rò rỉ hoặc dừng dây chuyền khẩn cấp.",
+      "theme_id": "reported_product_concern",
+      "label": "Vấn đề sản phẩm",
+      "description": "Khách nêu sự cố thiết bị (chỉ ghi nhận, không chẩn đoán)",
+      "exclusions": "Kết luận nguyên nhân",
       "keywords": [
-        "quá nhiệt", "nóng bất thường", "nóng máy", "nóng ran", "nóng như than",
-        "cháy nổ", "mùi khét", "bốc khói", "chập điện", "rò rỉ", "mất an toàn",
-        "nguy hiểm", "dừng dây chuyền", "dừng khẩn cấp", "khẩn cấp"
+        "nóng bất thường", "mùi khét", "bốc khói", "cháy", "nổ",
+        "chập điện", "giật điện", "quá nhiệt", "dừng sản xuất",
+        "ngừng máy", "máy dừng", "sự cố", "hỏng", "lỗi",
+        "không lên", "không hoạt động", "không bật", "không chạy"
       ]
     }
   ]
