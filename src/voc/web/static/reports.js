@@ -1,24 +1,38 @@
 function buildMarkdownReport(r) {
   const s = r.summary;
   const d = s.disclosure || {};
+  const st = r.structured || {};
   const lines = [
     `# ${r.title}`,
     `- Trạng thái: ${r.status} | Vai trò tạo: ${r.created_by_role} | Ngày: ${r.created_at}`,
     `- SEC 04 (k>=5): ${d.overall_threshold_met ? "PASS" : "BLOCKED"} (${s.units.known_customers} khách định danh)`,
-    `- Số liệu xác định: Items=${s.units.items}, Cases=${s.units.cases}, Customers=${s.units.known_customers}, Priority=${s.priority_count}, NPS=${s.nps === null ? "N/A" : s.nps}`,
-    "",
-    "## Phân bổ chủ đề (đã áp dụng SEC 04)",
   ];
-  for (const t of s.themes || []) {
-    const label = getThemeLabel(t.theme_name);
-    if (t.suppressed) {
-      lines.push(`- ${label}: [ĐÃ ẨN - ${t.suppression_reason}]`);
-    } else {
-      lines.push(`- ${label}: ${t.count} (${t.share_pct}%)`);
+  if (st.overflow_control && st.overflow_control.overflow_detected) {
+    lines.push(`- CẢNH BÁO TRÀN NGỮ CẢNH (INS 03): ${st.overflow_control.note}`);
+  }
+  lines.push("", "## 1. Sự kiện quan sát (Observed Facts — 100% số liệu xác định)");
+  for (const f of st.observed_facts || []) {
+    lines.push(`- [${f.fact_id}] ${f.statement}`);
+  }
+  lines.push("", "## 2. Phản ánh & Cáo buộc khách hàng theo chủ đề (Customer Allegations — INS 01/02)");
+  for (const c of st.customer_allegations || []) {
+    lines.push(`- **[${c.claim_id}] ${c.theme_label}:** ${c.statement}`);
+    for (const sp of c.evidence_spans || []) {
+      lines.push(`  - Bằng chứng [${sp.record_id} | ${sp.attribution_type} | ${sp.start}..${sp.end}]: ${sp.quote_redacted ? sp.paraphrase : sp.quote}`);
+    }
+    for (const ce of c.counter_examples || []) {
+      lines.push(`  - Đối chứng trái chiều [${ce.record_id} | ${ce.sentiment}]: ${ce.quote_redacted ? ce.paraphrase : ce.quote}`);
     }
   }
-  if (r.notes) {
-    lines.push("", "## Giả thuyết / Ghi chú nội bộ", r.notes);
+  lines.push("", "## 3. Giả thuyết phân tích nội bộ (Analyst Hypotheses — Chưa phải kết luận nguyên nhân gốc)");
+  for (const h of st.analyst_hypotheses || []) {
+    lines.push(`- [${h.hypothesis_id}] ${h.text} *(${h.disclaimer})*`);
+  }
+  if ((st.priority_issue_list || []).length) {
+    lines.push("", "## 4. Danh sách đầy đủ vụ việc ưu tiên (Priority Issue List — INS 03)");
+    for (const p of st.priority_issue_list) {
+      lines.push(`- [${p.record_id} | ${p.event_time}] ${p.paraphrase}`);
+    }
   }
   lines.push("", "## Phụ lục trích dẫn nguồn");
   for (const c of r.citations || []) {
@@ -85,6 +99,23 @@ async function refreshReports() {
         ? `<div class="filter-bar" style="border-color:var(--red); color:var(--red); background:var(--red-dim);">SUPERSEDED (${escapeHtml(r.superseded_at || "")}): ${escapeHtml(r.superseded_reason || "Dữ liệu nguồn/nhãn đã thay đổi (DAT 08 / INS 05)")}</div>`
         : "";
 
+      const st = r.structured || {};
+      const overflowBanner = st.overflow_control && st.overflow_control.overflow_detected
+        ? `<div class="filter-bar" style="border-color:var(--yellow); color:var(--yellow);">INS 03 OVERFLOW HOLD: ${escapeHtml(st.overflow_control.note)} (${st.overflow_control.priority_items_preserved} ca ưu tiên được bảo toàn)</div>`
+        : "";
+      const factsHtml = (st.observed_facts || [])
+        .map((f) => `<div style="font-size:12px; margin-bottom:4px;"><span class="mono" style="color:var(--green);">[${escapeHtml(f.fact_id)}]</span> ${escapeHtml(f.statement)}</div>`)
+        .join("");
+      const allegationsHtml = (st.customer_allegations || [])
+        .map((c) => {
+          const ceTag = c.has_contradictory_evidence ? ' <span class="badge">Có đối chứng trái chiều</span>' : "";
+          return `<div style="font-size:12px; margin-bottom:4px;"><span class="mono" style="color:var(--cyan);">[${escapeHtml(c.claim_id)}]</span> ${escapeHtml(c.statement)}${ceTag}</div>`;
+        })
+        .join("");
+      const hypHtml = (st.analyst_hypotheses || [])
+        .map((h) => `<div style="font-size:12px; color:var(--muted);"><span class="mono">[${escapeHtml(h.hypothesis_id)}]</span> ${escapeHtml(h.text)}</div>`)
+        .join("");
+
       const citationsHtml = (r.citations || []).slice(0, 6).map((c) => `
         <div class="item-text" style="margin-bottom:6px; font-size:12px;">
           <span class="mono" style="color:var(--cyan);">[${escapeHtml(c.record_id)} | ${escapeHtml(c.customer_key)} | ${escapeHtml(c.case_key)}]</span>
@@ -110,7 +141,10 @@ async function refreshReports() {
             </span>
           </div>
           ${supersededBanner}
-          ${r.notes ? `<p class="subtitle" style="margin-bottom:10px;"><strong>Ghi chú:</strong> ${escapeHtml(r.notes)}</p>` : ""}
+          ${overflowBanner}
+          ${factsHtml ? `<div class="item-text" style="margin-bottom:8px;"><strong>1. Sự kiện quan sát (Observed Facts)</strong>${factsHtml}</div>` : ""}
+          ${allegationsHtml ? `<div class="item-text" style="margin-bottom:8px;"><strong>2. Phản ánh khách hàng (Allegations)</strong>${allegationsHtml}</div>` : ""}
+          ${hypHtml ? `<div class="item-text" style="margin-bottom:8px;"><strong>3. Giả thuyết nội bộ (Hypotheses)</strong>${hypHtml}</div>` : ""}
           ${citationsHtml || '<div class="empty-state">Không có trích dẫn.</div>'}
           <div class="review-bar">
             <button class="btn btn-warn btn-sm" data-rstatus="under_review" data-rid="${r.id}" ${r.status === "draft" ? "" : "disabled"}>Gửi duyệt</button>

@@ -142,10 +142,15 @@ class AuthAndSec04Tests(unittest.TestCase):
 
         qc_seg = next(t for t in a_sum["themes"] if t["theme_name"] == "quotation_clarity")
         self.assertTrue(qc_seg["suppressed"])
-        # Raw counts MUST be None (never leaked in JSON!)
+        # Raw counts AND sentiment_breakdown MUST be None (never leaked in JSON!)
         self.assertIsNone(qc_seg["count"])
         self.assertIsNone(qc_seg["share_pct"])
         self.assertIsNone(qc_seg["distinct_customers"])
+        self.assertIsNone(qc_seg["sentiment_breakdown"])
+
+        # Channel mix < 5 MUST also be stripped to None server-side
+        self.assertTrue(len(a_sum["channel_mix"]) >= 1)
+        self.assertTrue(all(ch["count"] is None and ch["suppressed"] for ch in a_sum["channel_mix"]))
 
         # Period counts < 5 MUST also be stripped to None server-side
         self.assertTrue(all(p["distinct_customers"] is None for p in a_sum["disclosure"]["periods"]))
@@ -161,7 +166,7 @@ class AuthAndSec04Tests(unittest.TestCase):
         self.assertIn("[EMAIL]", first["text"])
         self.assertNotIn("091234567", first["text"])
 
-        # Admin requesting mode=internal CAN inspect internal counts
+        # Admin requesting mode=internal CAN inspect internal counts, sentiment_breakdown, and channel_mix
         _, adm_sum = self._raw_req(
             "GET",
             "/api/summary?mode=internal",
@@ -170,6 +175,8 @@ class AuthAndSec04Tests(unittest.TestCase):
         self.assertEqual(adm_sum["view_mode"], "internal")
         adm_qc = next(t for t in adm_sum["themes"] if t["theme_name"] == "quotation_clarity")
         self.assertEqual(adm_qc["count"], 3)
+        self.assertEqual(adm_qc["sentiment_breakdown"]["positive"], 3)
+        self.assertEqual(adm_sum["channel_mix"][0]["count"], 3)
 
 
 if __name__ == "__main__":

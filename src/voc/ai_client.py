@@ -6,7 +6,7 @@ import urllib.error
 import urllib.request
 
 from .intake_controls import MAX_PASS_INPUT_TOKENS, estimate_tokens
-from .pii import mask_pii
+from .pii import detect_prompt_injection, frame_untrusted_text_for_ai, mask_pii
 from .rules import DEFAULT_CONFIG_DIR, THEME_KEYWORDS, analyze_text, load_taxonomy
 
 
@@ -111,10 +111,13 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
     analysis while preserving deterministic priority scan and rule baseline.
     """
     base = analyze_text(text, config_dir=config_dir)
+    inj_detected, inj_patterns = detect_prompt_injection(text)
     base["ai_used"] = False
     base["ai_error"] = ""
     base["ai_held_reason"] = ""
     base["token_estimate"] = estimate_tokens(text)
+    base["prompt_injection_detected"] = inj_detected
+    base["injection_patterns"] = inj_patterns
 
     if not use_ai or not (text or "").strip():
         return base
@@ -131,7 +134,8 @@ def analyze_with_ai_fallback(text, config_dir=None, use_ai=True):
 
     try:
         masked = mask_pii(text)
-        ai_res = _call_colab_analyze(masked, cfg)
+        framed = frame_untrusted_text_for_ai(masked) if inj_detected else masked
+        ai_res = _call_colab_analyze(framed, cfg)
         taxonomy = load_taxonomy(config_dir)
         valid_themes = {t["theme_name"] for t in taxonomy} if taxonomy else set(THEME_KEYWORDS.keys())
 

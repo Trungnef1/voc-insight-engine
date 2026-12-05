@@ -22,6 +22,7 @@ from ..ai_client import (
 )
 from ..auth import default_demo_credentials, demo_accounts_enabled
 from ..compliance import DEFAULT_RFP_HTML_PATH, DEFAULT_RFP_MD_PATH, get_compliance_report
+from ..operations import apply_retention, create_backup, export_portable_exit
 from ..rules import (
     load_keyword_library,
     load_priority_rules,
@@ -352,6 +353,17 @@ def make_handler(store):
                     self._send_json(HTTPStatus.OK, {"actions": store.list_actions()})
                     return
 
+                if path == "/api/groups":
+                    include_rev = (query.get("include_reversed") or ["false"])[0].lower() == "true"
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "groups": store.list_groups(include_reversed=include_rev),
+                            "suggestions": store.suggest_duplicate_groups(role=role),
+                        },
+                    )
+                    return
+
                 if path == "/api/lexicon":
                     library = load_keyword_library(store.config_dir)
                     self._send_json(
@@ -598,6 +610,72 @@ def make_handler(store):
                     )
                     store.audit(actor, role, "action.create", "action", created["id"], 201)
                     self._send_json(HTTPStatus.CREATED, created)
+                    return
+
+                if path == "/api/groups":
+                    if role not in {"reviewer", "admin"}:
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được xác nhận gom nhóm bản ghi (DAT 05)."})
+                        return
+                    body = self._read_json()
+                    created = store.create_group(
+                        body.get("item_ids") or [],
+                        group_type=body.get("group_type") or "forwarded_duplicate",
+                        reason=body.get("reason") or "",
+                        actor=actor,
+                        role=role,
+                    )
+                    self._send_json(HTTPStatus.CREATED, created)
+                    return
+
+                if path.startswith("/api/groups/") and path.endswith("/reverse"):
+                    parts = path.strip("/").split("/")
+                    if len(parts) == 4:
+                        if role not in {"reviewer", "admin"}:
+                            self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Reviewer hoặc Admin được hoàn tác gom nhóm (DAT 05)."})
+                            return
+                        body = self._read_json()
+                        updated = store.reverse_group(
+                            parts[2],
+                            reason=body.get("reason") or "",
+                            actor=actor,
+                            role=role,
+                        )
+                        self._send_json(HTTPStatus.OK, updated)
+                        return
+
+                if path == "/api/ops/retention":
+                    if role != "admin":
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin được chạy chính sách retention (SEC 06)."})
+                        return
+                    body = self._read_json()
+                    res = apply_retention(
+                        store,
+                        raw_days=int(body.get("raw_days", 90)),
+                        corpus_days=int(body.get("corpus_days", 365)),
+                        dry_run=bool(body.get("dry_run", True)),
+                        actor=actor,
+                    )
+                    self._send_json(HTTPStatus.OK, res)
+                    return
+
+                if path == "/api/ops/backup":
+                    if role != "admin":
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin được tạo bản sao lưu (NFR 07)."})
+                        return
+                    body = self._read_json()
+                    backup_dir = body.get("backup_dir") or str(store.db_path.parent / "backups")
+                    res = create_backup(store, backup_dir=backup_dir, actor=actor)
+                    self._send_json(HTTPStatus.CREATED, res)
+                    return
+
+                if path == "/api/ops/export-exit":
+                    if role != "admin":
+                        self._send_json(HTTPStatus.FORBIDDEN, {"error": "Chỉ Admin được xuất gói thoát hệ thống (DEL 06)."})
+                        return
+                    body = self._read_json()
+                    out_dir = body.get("output_dir") or str(store.db_path.parent / "exit_export")
+                    res = export_portable_exit(store, output_dir=out_dir, actor=actor, create_zip=bool(body.get("create_zip", True)))
+                    self._send_json(HTTPStatus.CREATED, res)
                     return
 
                 if path.startswith("/api/actions/") and path.endswith("/status"):

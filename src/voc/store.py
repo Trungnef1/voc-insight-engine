@@ -23,7 +23,7 @@ from .auth import (
     revoke_user,
     seed_default_users,
 )
-from .counting import count_units, nps, theme_share
+from .counting import compute_period_trends, count_units, csat, nps, theme_share
 from .intake_controls import (
     compute_content_hash,
     estimate_tokens,
@@ -32,6 +32,7 @@ from .intake_controls import (
     strip_quoted_history,
 )
 from .pii import mask_pii
+from .reporting import build_structured_report, redact_structured_report_for_role
 from .rules import load_taxonomy, scan_priority_only
 from .schemas import SCHEMAS
 from .validator import validate_rows
@@ -77,9 +78,23 @@ def _apply_sec04_summary_masking(summary, enforce_shared=True):
             seg["count"] = None
             seg["share_pct"] = None
             seg["distinct_customers"] = None
+            seg["sentiment_breakdown"] = None
             seg["display"] = "[SUPPRESSED]"
         else:
             seg["display"] = str(seg.get("count", 0))
+
+    for ch in masked.get("channel_mix") or []:
+        if not overall_ok and (ch.get("count") or 0) > 0:
+            ch["suppressed"] = True
+            if not ch.get("suppression_reason"):
+                ch["suppression_reason"] = "overall_below_k5"
+        if ch.get("suppressed"):
+            ch["count"] = None
+            ch["share_pct"] = None
+            ch["distinct_customers"] = None
+            ch["display"] = "[SUPPRESSED]"
+        else:
+            ch["display"] = str(ch.get("count", 0))
 
     for p in disclosure.get("periods") or []:
         if not overall_ok or p.get("suppressed") or not p.get("diff_safe", True):
@@ -89,7 +104,25 @@ def _apply_sec04_summary_masking(summary, enforce_shared=True):
         else:
             p["display"] = str(p.get("distinct_customers", 0))
 
+    # SEC 04 masking on ANL 06 period trends
+    trends = masked.get("trends") or {}
+    period_diff_map = {p["period"]: p.get("diff_safe", True) for p in (disclosure.get("periods") or [])}
+    for entry in trends.get("series") or []:
+        p_diff_ok = period_diff_map.get(entry.get("period"), True)
+        if not overall_ok or entry.get("suppressed") or not p_diff_ok:
+            entry["suppressed"] = True
+            entry["items"] = None
+            entry["cases"] = None
+            entry["known_customers"] = None
+            entry["delta_items"] = None
+            entry["delta_pct"] = None
+            entry["theme_counts"] = {k: None for k in (entry.get("theme_counts") or {})}
+            entry["display"] = "[SUPPRESSED]"
+        else:
+            entry["display"] = str(entry.get("items", 0))
+
     masked["disclosure"] = disclosure
+    masked["trends"] = trends
     return masked
 
 
@@ -231,7 +264,30 @@ class VocStore:
                     updated_at TEXT NOT NULL DEFAULT '',
                     data_watermark_json TEXT NOT NULL DEFAULT '{}',
                     superseded_at TEXT NOT NULL DEFAULT '',
-                    superseded_reason TEXT NOT NULL DEFAULT ''
+                    superseded_reason TEXT NOT NULL DEFAULT '',
+                    structured_json TEXT NOT NULL DEFAULT '{}'
+                );
+
+                CREATE TABLE IF NOT EXISTS feedback_groups (
+                    group_id TEXT PRIMARY KEY,
+                    group_type TEXT NOT NULL,
+                    method TEXT NOT NULL DEFAULT 'staff_reviewed',
+                    policy_version TEXT NOT NULL DEFAULT 'grouping-v1.0',
+                    reason TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_by TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    reversed_at TEXT NOT NULL DEFAULT '',
+                    reversed_by TEXT NOT NULL DEFAULT '',
+                    reverse_reason TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS feedback_group_members (
+                    group_id TEXT NOT NULL,
+                    item_id INTEGER NOT NULL,
+                    added_at TEXT NOT NULL,
+                    PRIMARY KEY (group_id, item_id),
+                    FOREIGN KEY (group_id) REFERENCES feedback_groups(group_id)
                 );
 
                 CREATE TABLE IF NOT EXISTS action_proposals (
@@ -294,6 +350,7 @@ class VocStore:
                     ("data_watermark_json", "TEXT NOT NULL DEFAULT '{}'"),
                     ("superseded_at", "TEXT NOT NULL DEFAULT ''"),
                     ("superseded_reason", "TEXT NOT NULL DEFAULT ''"),
+                    ("structured_json", "TEXT NOT NULL DEFAULT '{}'"),
                 ],
             )
             self._ensure_columns(
@@ -497,7 +554,157 @@ class VocStore:
             conn.execute("DELETE FROM raw_records")
             conn.execute("DELETE FROM deletion_ledger")
             conn.execute("DELETE FROM invalidation_events")
+            conn.execute("DELETE FROM feedback_group_members")
+            conn.execute("DELETE FROM feedback_groups")
             record_audit(conn, actor_username, actor_role, "workspace.reset", "workspace", "all", 200)
+
+    # ------------------------------------------------------------------
+    # Duplicate Forwarding vs Recurrence Grouping (DAT 05)
+    # ------------------------------------------------------------------
+    def suggest_duplicate_groups(self, role="analyst"):
+        """DAT 05: Suggest candidate forwarded/repeated groups without auto-merging."""
+        items = self.list_items(status="accepted", role=role)
+        buckets = {}
+        for item in items:
+            raw_txt = (item.get("text") or "").strip().lower()
+            norm_txt = raw_txt
+            for prefix in ("fwd:", "fw:", "re:"):
+                if norm_txt.startswith(prefix):
+                    norm_txt = norm_txt[len(prefix):].strip()
+            thread_id = (item.get("thread_id") or "").strip()
+            if thread_id:
+                key = f"thread:{thread_id}"
+                reason = f"Cùng thread_id ({thread_id})"
+            elif len(norm_txt) >= 12:
+                key = f"text:{norm_txt[:120]}"
+                reason = "Nội dung lặp lại hoặc chuyển tiếp tương đồng"
+            else:
+                continue
+            buckets.setdefault(key, {"reason": reason, "items": []})["items"].append(item)
+
+        suggestions = []
+        for key, entry in buckets.items():
+            if len(entry["items"]) >= 2:
+                suggestions.append({
+                    "suggestion_key": key,
+                    "suggested_type": "forwarded_duplicate"
+                    if any(str(i.get("is_forwarded") or "").lower() == "true" or (i.get("text") or "").lower().startswith(("fwd:", "fw:")) for i in entry["items"])
+                    else "repeated_copy",
+                    "reason": entry["reason"],
+                    "member_item_ids": [i["id"] for i in entry["items"]],
+                    "member_record_ids": [i["record_id"] for i in entry["items"]],
+                    "count": len(entry["items"]),
+                })
+        return suggestions
+
+    def create_group(self, item_ids, group_type="forwarded_duplicate", reason="", actor="reviewer", role="reviewer"):
+        valid_types = {"forwarded_duplicate", "repeated_copy", "same_issue_reviewed"}
+        gtype = (group_type or "forwarded_duplicate").strip().lower()
+        if gtype not in valid_types:
+            raise ValueError(f"Loại gom nhóm không hợp lệ: {group_type}")
+        if not isinstance(item_ids, list) or len(item_ids) < 2:
+            raise ValueError("Cần ít nhất 2 bản ghi để tạo nhóm (DAT 05).")
+        unique_ids = sorted({int(x) for x in item_ids})
+        if len(unique_ids) < 2:
+            raise ValueError("Cần ít nhất 2 item_id phân biệt.")
+        reason_clean = (reason or "").strip()
+        if not reason_clean:
+            raise ValueError("Bắt buộc ghi lý do gom nhóm (DAT 05).")
+
+        now = _utc_now()
+        group_id = f"GRP-{uuid.uuid4().hex[:8].upper()}"
+        with self._connect() as conn:
+            placeholders = ",".join("?" for _ in unique_ids)
+            found = conn.execute(
+                f"SELECT id, record_id FROM items WHERE id IN ({placeholders}) AND is_deleted = 0",
+                unique_ids,
+            ).fetchall()
+            if len(found) != len(unique_ids):
+                raise KeyError("Một hoặc nhiều item_id không tồn tại hoặc đã bị xóa.")
+            conn.execute(
+                """
+                INSERT INTO feedback_groups (
+                    group_id, group_type, method, policy_version, reason, status,
+                    created_by, created_at, reversed_at, reversed_by, reverse_reason
+                ) VALUES (?, ?, 'staff_reviewed', 'grouping-v1.0', ?, 'active', ?, ?, '', '', '')
+                """,
+                (group_id, gtype, reason_clean, actor, now),
+            )
+            for iid in unique_ids:
+                conn.execute(
+                    "INSERT INTO feedback_group_members (group_id, item_id, added_at) VALUES (?, ?, ?)",
+                    (group_id, iid, now),
+                )
+            affected_reports = self._invalidate_active_reports(
+                conn,
+                "GROUPING_CHANGE",
+                f"Tạo nhóm {group_id} ({gtype}, {len(unique_ids)} bản ghi): {reason_clean}",
+                actor=actor,
+            )
+            record_audit(
+                conn, actor, role, "group.create", "group", group_id, 201,
+                {"group_type": gtype, "member_item_ids": unique_ids, "superseded_reports": affected_reports},
+            )
+        return self.get_group(group_id)
+
+    def reverse_group(self, group_id, reason="", actor="reviewer", role="reviewer"):
+        reason_clean = (reason or "").strip() or "staff_reversed_grouping"
+        now = _utc_now()
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM feedback_groups WHERE group_id = ?", (group_id,)).fetchone()
+            if not row:
+                raise KeyError(f"Không tìm thấy nhóm {group_id}")
+            if row["status"] == "reversed":
+                raise ValueError(f"Nhóm {group_id} đã được tách/hoàn tác trước đó.")
+            conn.execute(
+                """
+                UPDATE feedback_groups
+                SET status = 'reversed', reversed_at = ?, reversed_by = ?, reverse_reason = ?
+                WHERE group_id = ?
+                """,
+                (now, actor, reason_clean, group_id),
+            )
+            affected_reports = self._invalidate_active_reports(
+                conn,
+                "GROUPING_REVERSAL",
+                f"Hoàn tác nhóm {group_id}: {reason_clean}",
+                actor=actor,
+            )
+            record_audit(
+                conn, actor, role, "group.reverse", "group", group_id, 200,
+                {"reason": reason_clean, "superseded_reports": affected_reports},
+            )
+        return self.get_group(group_id)
+
+    def get_group(self, group_id):
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM feedback_groups WHERE group_id = ?", (group_id,)).fetchone()
+            if not row:
+                raise KeyError(f"Không tìm thấy nhóm {group_id}")
+            members = conn.execute(
+                """
+                SELECT m.item_id, m.added_at, i.record_id, i.case_key, i.customer_key
+                FROM feedback_group_members m
+                LEFT JOIN items i ON i.id = m.item_id
+                WHERE m.group_id = ?
+                ORDER BY m.item_id ASC
+                """,
+                (group_id,),
+            ).fetchall()
+        return {
+            **dict(row),
+            "members": [dict(m) for m in members],
+            "member_item_ids": [m["item_id"] for m in members],
+        }
+
+    def list_groups(self, include_reversed=False):
+        with self._connect() as conn:
+            sql = "SELECT group_id FROM feedback_groups"
+            if not include_reversed:
+                sql += " WHERE status = 'active'"
+            sql += " ORDER BY created_at DESC"
+            ids = [r["group_id"] for r in conn.execute(sql).fetchall()]
+        return [self.get_group(gid) for gid in ids]
 
     # ------------------------------------------------------------------
     # Controlled Intake (DAT 01-08)
@@ -1252,12 +1459,19 @@ class VocStore:
                 for i in matching_items
                 if (i.get("customer_key") or "").strip()
             }
+            sent_counts = {"positive": 0, "neutral": 0, "mixed": 0, "negative": 0}
+            for item in matching_items:
+                s_val = ((item.get("aspect_sentiments") or {}).get(tname) or item.get("sentiment_hint") or "neutral").strip().lower()
+                if s_val not in sent_counts:
+                    s_val = "neutral"
+                sent_counts[s_val] += 1
             hits = len(matching_items)
             theme_stats.append({
                 "theme_name": tname,
                 "count": hits,
                 "share_pct": theme_share(labels_per_item, tname, len(accepted)),
                 "distinct_customers": len(distinct_customers),
+                "sentiment_breakdown": sent_counts,
                 "suppressed": False,
                 "suppression_reason": "",
             })
@@ -1332,13 +1546,56 @@ class VocStore:
         }
 
         ratings = [i["rating"] for i in accepted if i["rating"]]
-        valid_ratings = [int(r) for r in ratings if str(r).strip().isdigit() and 0 <= int(r) <= 10]
+        nps_ratings = [
+            i["rating"]
+            for i in accepted
+            if i["rating"] and (not (i.get("rating_scale") or "").strip() or i.get("rating_scale").strip() == "0-10")
+        ]
+        csat_entries = [
+            {"rating": i["rating"], "rating_scale": i.get("rating_scale") or ""}
+            for i in accepted
+            if i["schema_name"] == "survey_response" and (i.get("rating_scale") or "").strip() == "1-5"
+        ]
+        valid_ratings = [int(r) for r in nps_ratings if str(r).strip().isdigit() and 0 <= int(r) <= 10]
         nps_breakdown = {
             "promoters": sum(1 for v in valid_ratings if v >= 9),
             "passives": sum(1 for v in valid_ratings if 7 <= v <= 8),
             "detractors": sum(1 for v in valid_ratings if v <= 6),
         }
+        csat_result = csat(csat_entries, scale="1-5") if csat_entries else None
+        trends_data = compute_period_trends(accepted, theme_names=theme_names)
+        active_groups_count = len(self.list_groups(include_reversed=False))
         priority_items = [i for i in accepted if i["priority_flags"]]
+
+        # Channel Mix with SEC 04 k >= 5 & complementary cell suppression
+        ch_buckets = {}
+        for item in accepted:
+            ch = (item.get("channel") or "unknown").strip() or "unknown"
+            ch_buckets.setdefault(ch, []).append(item)
+        channel_mix = []
+        for ch_name in sorted(ch_buckets.keys(), key=lambda c: (-len(ch_buckets[c]), c)):
+            ch_items = ch_buckets[ch_name]
+            ch_cust = {i["customer_key"].strip() for i in ch_items if (i.get("customer_key") or "").strip()}
+            channel_mix.append({
+                "channel": ch_name,
+                "count": len(ch_items),
+                "share_pct": theme_share([[ch_name]] * len(ch_items), ch_name, len(accepted)),
+                "distinct_customers": len(ch_cust),
+                "suppressed": False,
+                "suppression_reason": "",
+            })
+        ch_primary_sup = []
+        for ch_seg in channel_mix:
+            if ch_seg["count"] > 0 and ch_seg["distinct_customers"] < 5:
+                ch_seg["suppressed"] = True
+                ch_seg["suppression_reason"] = "below_k5"
+                ch_primary_sup.append(ch_seg)
+        if len(ch_primary_sup) == 1:
+            ch_unsup = [c for c in channel_mix if c["count"] > 0 and not c["suppressed"]]
+            if ch_unsup:
+                smallest_ch = min(ch_unsup, key=lambda c: (c["distinct_customers"], c["count"]))
+                smallest_ch["suppressed"] = True
+                smallest_ch["suppression_reason"] = "complementary_cell"
 
         quarantine_reasons = {}
         for q in quarantined:
@@ -1372,21 +1629,35 @@ class VocStore:
             "disclosure": disclosure,
             "manifest": manifest_totals,
             "units": units,
-            "nps": nps(ratings),
+            "nps": nps(nps_ratings),
             "rating_count": len(valid_ratings),
             "nps_breakdown": nps_breakdown,
+            "csat": csat_result,
+            "trends": trends_data,
+            "active_groups_count": active_groups_count,
             "priority_count": len(priority_items),
             "review_counts": review_counts,
             "themes": theme_stats,
+            "channel_mix": channel_mix,
             "quarantine_reasons": quarantine_reasons,
             "recent_batches": batches[:10],
         }
         return _apply_sec04_summary_masking(summary, enforce_shared=enforce_shared)
 
-    def create_report(self, title, notes="", role="analyst"):
+    def create_report(self, title, notes="", role="analyst", max_context_items=25):
         summary = self.get_summary(role=role, view_mode="shared")
         allow_quotes = _can_view_restricted(role)
         permitted_items = self.list_items(status="accepted", role=role)
+        now = _utc_now()
+        report_title = (title or "").strip() or f"Báo cáo VoC ({now[:10]})"
+        structured = build_structured_report(
+            summary=summary,
+            permitted_items=permitted_items,
+            title=report_title,
+            notes=notes,
+            role=role,
+            max_context_items=max_context_items,
+        )
         citations = [
             {
                 "id": i["id"],
@@ -1400,10 +1671,8 @@ class VocStore:
                 "quote_redacted": not allow_quotes,
                 "review_status": i["review_status"],
             }
-            for i in permitted_items[:25]
+            for i in permitted_items[:max_context_items]
         ]
-        now = _utc_now()
-        report_title = (title or "").strip() or f"Báo cáo VoC ({now[:10]})"
         watermark = {
             "created_at": now,
             "batches": summary["manifest"]["batches"],
@@ -1416,8 +1685,8 @@ class VocStore:
                 INSERT INTO reports (
                     title, created_at, created_by_role, status,
                     summary_json, citations_json, notes, updated_at,
-                    data_watermark_json, superseded_at, superseded_reason
-                ) VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, '', '')
+                    data_watermark_json, superseded_at, superseded_reason, structured_json
+                ) VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, '', '', ?)
                 """,
                 (
                     report_title,
@@ -1428,6 +1697,7 @@ class VocStore:
                     (notes or "").strip(),
                     now,
                     json.dumps(watermark, ensure_ascii=False),
+                    json.dumps(structured, ensure_ascii=False),
                 ),
             )
             row = conn.execute("SELECT * FROM reports WHERE id = ?", (cur.lastrowid,)).fetchone()
@@ -1438,6 +1708,8 @@ class VocStore:
         raw_citations = json.loads(row["citations_json"])
         raw_summary = json.loads(row["summary_json"])
         safe_summary = _apply_sec04_summary_masking(raw_summary, enforce_shared=True)
+        raw_structured = json.loads(row["structured_json"] or "{}")
+        safe_structured = redact_structured_report_for_role(raw_structured, role=role)
         if allow_quotes:
             citations = raw_citations
         else:
@@ -1459,6 +1731,7 @@ class VocStore:
             "status": row["status"],
             "summary": safe_summary,
             "citations": citations,
+            "structured": safe_structured,
             "notes": row["notes"],
             "updated_at": row["updated_at"],
             "data_watermark": json.loads(row["data_watermark_json"] or "{}"),

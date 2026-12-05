@@ -3,21 +3,21 @@ DAT 01,"Lineage: giữ khóa, phiên bản, thời gian, vai trò tác giả",Co
 DAT 02,"Batch: đối soát dòng, retry idempotent, tombstone",Core,Intake,DE1,src/voc/validator.py; src/voc/store.py; src/voc/intake_controls.py,,Đã xong
 DAT 03,"Không cắt cụt âm thầm, hàng chờ review",Core,Intake,DE1,src/voc/validator.py; src/voc/store.py; src/voc/ai_client.py,,Đã xong
 DAT 04,"Khóa customer/case được cung cấp, không tự gộp",Core,Intake,DE1,src/voc/counting.py; src/voc/store.py,,Đã xong
-DAT 05,"Xử lý trùng lặp, tin chuyển tiếp, tái diễn",Core,Measurement,DE2,src/voc/validator.py; src/voc/store.py,,Một phần
+DAT 05,"Xử lý trùng lặp, tin chuyển tiếp, tái diễn",Core,Measurement,DE2,src/voc/store.py; src/voc/web/static/measurement.js; tests/test_grouping_trends_csat.py,,Đã xong
 DAT 06,"Đơn vị và mẫu số: item, case, customer",Core,Measurement,DE2,src/voc/counting.py; src/voc/store.py,,Đã xong
 DAT 07,"Ngày sự kiện/trích xuất/nhập, ngày không rõ",Core,Measurement,DE2,src/voc/intake_controls.py; src/voc/store.py,,Đã xong
 DAT 08,Sửa nguồn làm vô hiệu số liệu liên quan,Core,Intake,DE1,src/voc/store.py; tests/test_intake_lifecycle.py,,Đã xong
 ANL 01,"Baseline: thủ công, từ khóa, bộ phân loại",Core,Analysis,NLP1,src/voc/rules.py; src/voc/ai_client.py,,Một phần
 ANL 02,"Theme kèm span, needs review",Core,Analysis,NLP1,src/voc/rules.py; src/voc/web/static/classification.js,,Đã xong
 ANL 03,"Sentiment theo khía cạnh, 4 nhãn",Core,Analysis,NLP2,src/voc/rules.py; src/voc/store.py,,Đã xong
-ANL 04,Allegation: không kết luận lỗi/nguyên nhân,Core,Analysis,NLP2,configs/taxonomy_v0.1.csv; src/voc/rules.py,,Đã xong
+ANL 04,Allegation: không kết luận lỗi/nguyên nhân,Core,Analysis,NLP2,configs/taxonomy_v0.1.csv; src/voc/reporting.py,,Đã xong
 ANL 05,Cờ ưu tiên bằng luật,Core,Analysis,NLP1,configs/priority_keywords.csv; src/voc/rules.py; tests/fixtures/at03_safety_60_fixtures.jsonl,,Đã xong
-ANL 06,Xu hướng so cùng kỳ,Core,Measurement,DE2,src/voc/store.py; src/voc/web/static/measurement.js,,Một phần
-ANL 07,NPS/CSAT chỉ từ rating thật,Core,Measurement,DE2,src/voc/counting.py,,Một phần
-ANL 08,"Không suy churn, ý định mua, hiệu suất nhân viên",Core,Governance,PO,src/voc/rules.py; src/voc/ai_client.py,,Đã xong
-INS 01,Cấu trúc báo cáo,Core,Workspace,NLP2,src/voc/store.py; src/voc/web/static/reports.js,,Một phần
-INS 02,Mỗi nhận định trỏ về nguồn,Core,Workspace,NLP2,src/voc/store.py; src/voc/web/static/reports.js,,Một phần
-INS 03,"Ví dụ đại diện, ẩn danh",Core,Workspace,NLP1,src/voc/store.py; src/voc/pii.py,,Một phần
+ANL 06,Xu hướng so cùng kỳ,Core,Measurement,DE2,src/voc/counting.py; src/voc/web/static/measurement.js; tests/test_grouping_trends_csat.py,,Đã xong
+ANL 07,NPS/CSAT chỉ từ rating thật,Core,Measurement,DE2,src/voc/counting.py; src/voc/web/static/measurement.js; tests/test_grouping_trends_csat.py,,Đã xong
+ANL 08,"Không suy churn, ý định mua, hiệu suất nhân viên",Core,Governance,PO,src/voc/rules.py; src/voc/reporting.py,,Đã xong
+INS 01,Cấu trúc báo cáo,Core,Workspace,NLP2,src/voc/reporting.py; src/voc/web/static/reports.js; tests/test_reporting_at05.py,,Đã xong
+INS 02,Mỗi nhận định trỏ về nguồn,Core,Workspace,NLP2,src/voc/reporting.py; tests/test_reporting_at05.py,,Đã xong
+INS 03,"Ví dụ đại diện, ẩn danh",Core,Workspace,NLP1,src/voc/reporting.py; tests/test_reporting_at05.py,,Đã xong
 INS 04,Số liệu do code tính,Core,Measurement,DE2,src/voc/counting.py; src/voc/store.py,,Đã xong
 INS 05,Trạng thái duyệt báo cáo,Core,Workspace,TL,src/voc/store.py; src/voc/web/static/reports.js,,Đã xong
 INS 06,Sổ đề xuất hành động,Core,Workspace,FE,src/voc/store.py; src/voc/web/static/review.js,,Đã xong
@@ -28,21 +28,21 @@ SEC 02,Thu hồi quyền,Core,Operations,TL,src/voc/auth.py; src/voc/web/app.py;
 SEC 03,Ẩn thông tin cá nhân trước khi gọi LLM,Core,Operations,QA,src/voc/pii.py; src/voc/ai_client.py; src/voc/store.py,,Đã xong
 SEC 04,Ẩn nhóm dưới 5 khách,Core,Measurement,DE2,src/voc/store.py; tests/test_auth_sec.py,,Đã xong
 SEC 05,"Cơ sở xử lý dữ liệu, luật VN",Core,Governance,PO,docs/data-policy.md,,Một phần
-SEC 06,Lưu trữ và xóa,Core,Operations,DE1,src/voc/store.py,,Một phần
-SEC 07,"Kiểm soát kỹ thuật, prompt injection",Core,Operations,QA,src/voc/auth.py; src/voc/ai_client.py,,Một phần
+SEC 06,Lưu trữ và xóa,Core,Operations,DE1,src/voc/operations.py; src/voc/cli.py; tests/test_ops_security_nfr.py,,Đã xong
+SEC 07,"Kiểm soát kỹ thuật, prompt injection",Core,Operations,QA,src/voc/pii.py; src/voc/auth.py; tests/test_ops_security_nfr.py,,Đã xong
 SEC 08,Xác nhận áp dụng AI/privacy/cyber,Core,Governance,PO,docs/compliance-matrix.csv,,Chờ triển khai
 AT 01,"Theme macro F1 >= 0.85, không theme < 0.75",Core,Evaluation,NLP1,src/voc/evaluation.py; tests/test_evaluation_at.py,,Một phần
 AT 02,Aspect sentiment macro F1 >= 0.80,Core,Evaluation,NLP2,src/voc/evaluation.py; tests/test_evaluation_at.py,,Một phần
 AT 03,60 ca an toàn đều sinh cờ,Core,Evaluation,QA,src/voc/evaluation.py; tests/fixtures/at03_safety_60_fixtures.jsonl,,Đã xong
-AT 04,Test đếm tham chiếu,Core,Evaluation,QA,tests/test_counting.py; tests/test_intake_lifecycle.py; tests/test_evaluation_at.py,,Đã xong
-AT 05,Grounding báo cáo >= 98%,Core,Evaluation,NLP2,src/voc/ai_client.py; src/voc/store.py,,Một phần
-AT 06,"Bảo mật và vòng đời, 0 lộ dữ liệu",Core,Evaluation,QA,tests/test_auth_sec.py; tests/test_intake_lifecycle.py,,Một phần
-AT 07,"Vận hành, không cắt cụt âm thầm",Core,Evaluation,QA,tests/test_validator.py; tests/test_intake_lifecycle.py,,Một phần
+AT 04,Test đếm tham chiếu,Core,Evaluation,QA,tests/test_counting.py; tests/test_grouping_trends_csat.py; tests/test_evaluation_at.py,,Đã xong
+AT 05,Grounding báo cáo >= 98%,Core,Evaluation,NLP2,src/voc/reporting.py; tests/test_reporting_at05.py,,Đã xong
+AT 06,"Bảo mật và vòng đời, 0 lộ dữ liệu",Core,Evaluation,QA,tests/test_auth_sec.py; tests/test_intake_lifecycle.py; tests/test_ops_security_nfr.py,,Đã xong
+AT 07,"Vận hành, không cắt cụt âm thầm",Core,Evaluation,QA,scripts/benchmark_nfr.py; tests/test_ops_security_nfr.py; tests/test_intake_lifecycle.py,,Đã xong
 AT 08,Giảm >= 25% thời gian xử lý,Core,Evaluation,QA,,,Chờ triển khai
 DEL 01,Discovery,Core,Governance,PO,docs/data-policy.md,,Chờ triển khai
 DEL 02,Thiết kế,Core,Governance,TL,docs/architecture.md; docs/counting-policy.md,,Một phần
-DEL 03,"Core pilot (nhập, phân tích, dashboard, xuất PDF/CSV)",Core,Workspace,FE,src/voc/web/app.py; src/voc/store.py,,Đã xong
+DEL 03,"Core pilot (nhập, phân tích, dashboard, xuất PDF/CSV)",Core,Workspace,FE,src/voc/web/app.py; src/voc/store.py; src/voc/reporting.py,,Đã xong
 DEL 04,Đánh giá độc lập,Core,Evaluation,QA,,,Chờ triển khai
 DEL 05,Bàn giao,Core,Operations,TL,,,Chờ triển khai
-DEL 06,Thoát và xuất dữ liệu,Core,Operations,TL,src/voc/web/static/reports.js,,Một phần
+DEL 06,Thoát và xuất dữ liệu,Core,Operations,TL,src/voc/operations.py; src/voc/cli.py; tests/test_ops_security_nfr.py,,Đã xong
 OPT,"Audio, connector trực tiếp, writeback",Option,-,-,,,Ngoài phạm vi

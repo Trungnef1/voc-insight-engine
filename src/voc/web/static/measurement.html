@@ -48,10 +48,36 @@
         <strong id="m-nps" class="kpi-value">N/A</strong>
         <span id="m-nps-sub" class="kpi-sub">P: 0 | N: 0 | D: 0</span>
       </div>
+      <div class="kpi-card kpi-static">
+        <span class="kpi-label">CSAT (Rating 1-5 thật)</span>
+        <strong id="m-csat" class="kpi-value">N/A</strong>
+        <span id="m-csat-sub" class="kpi-sub">Chưa có khảo sát 1-5</span>
+      </div>
       <div class="kpi-card kpi-warn kpi-static">
         <span class="kpi-label">Cờ ưu tiên (Rule)</span>
         <strong id="m-priority" class="kpi-value">0</strong>
         <span class="kpi-sub">Không bị tắt bởi confidence</span>
+      </div>
+    </section>
+
+    <section class="two-col" style="margin-bottom:16px;">
+      <div class="panel">
+        <h2>Theme Distribution &amp; Sentiment Breakdown (6 Chủ đề chuẩn)</h2>
+        <div class="chart-legend">
+          <span class="lg-pos">Positive</span>
+          <span class="lg-neu">Neutral</span>
+          <span class="lg-mix">Mixed</span>
+          <span class="lg-neg">Negative</span>
+          <span class="lg-lock">SEC 04 Locked (&lt; 5 khách)</span>
+        </div>
+        <div id="theme-sentiment-bars"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Channel Mix &amp; Survey NPS Breakdown</h2>
+        <div id="channel-mix-bars"></div>
+        <h2 style="margin-top:20px;">Survey NPS (ANL 07 — Rating 0..10)</h2>
+        <div id="nps-breakdown-bars"></div>
       </div>
     </section>
 
@@ -89,6 +115,22 @@
             <tbody id="period-table-body"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <section class="two-col" style="margin-top:16px;">
+      <div class="panel">
+        <h2>Xu hướng cùng kỳ &amp; Cảnh báo Series Break (ANL 06)</h2>
+        <p id="trend-meta-note" class="subtitle" style="margin-bottom:10px;"></p>
+        <div id="trend-chart-box"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Gom nhóm chuyển tiếp / Lặp lại (DAT 05)</h2>
+        <p class="subtitle" style="margin-bottom:10px;">
+          Chỉ gợi ý — không tự gộp; Reviewer/Admin xác nhận hoặc hoàn tác (reversal) bất kỳ lúc nào.
+        </p>
+        <div id="groups-container"></div>
       </div>
     </section>
   </main>
