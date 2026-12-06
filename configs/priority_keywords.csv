@@ -11,3 +11,6 @@ P09,safety,thương tích
 P10,service_interruption,dừng sản xuất
 P11,service_interruption,ngừng máy
 P12,service_interruption,máy dừng
+P13,safety,máy nóng
+P14,service_interruption,ngừng quay
+P15,service_interruption,ngừng hoạt động

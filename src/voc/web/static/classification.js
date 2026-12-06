@@ -44,7 +44,7 @@ async function refreshClassify() {
     if (classifyState.search.trim()) params.set("search", classifyState.search.trim());
 
     const [summary, data, evalData] = await Promise.all([
-      api("/api/summary"),
+      api("/api/summary?mode=internal"),
       api(`/api/items?${params.toString()}`),
       api("/api/evaluation"),
     ]);

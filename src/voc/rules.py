@@ -31,19 +31,25 @@ THEME_KEYWORDS = {
         "kỹ thuật viên", "hẹn lịch", "bảo trì", "lắp đặt",
     ],
     "reported_product_concern": [
-        "nóng bất thường", "mùi khét", "bốc khói", "cháy", "nổ",
-        "chập điện", "giật điện", "quá nhiệt", "dừng sản xuất",
-        "ngừng máy", "máy dừng", "sự cố", "hỏng", "lỗi",
-        "không lên", "không hoạt động", "không bật", "không chạy",
+        "nóng bất thường", "máy nóng", "nóng máy", "bị nóng", "mùi khét",
+        "bốc khói", "cháy", "nổ", "chập điện", "giật điện", "quá nhiệt",
+        "dừng sản xuất", "ngừng máy", "máy dừng", "ngừng quay", "dừng quay",
+        "ngừng chạy", "ngừng hoạt động", "đứng máy", "chết máy",
+        "sự cố", "hỏng", "lỗi", "không lên", "không hoạt động",
+        "không bật", "không chạy", "không quay", "không khởi động",
+        "bị kẹt", "kẹt trục", "rung lắc", "kêu to", "rò rỉ", "mất nguồn",
     ],
 }
 
 NEGATIVE_HINTS = [
     "chậm", "trễ", "thiếu", "không ai", "chưa ai", "nóng bất thường",
-    "mùi khét", "bốc khói", "cháy", "nổ", "chập điện", "giật điện",
-    "quá nhiệt", "dừng sản xuất", "ngừng máy", "máy dừng", "lỗi", "hỏng",
-    "không lên", "không hoạt động", "không bật", "không chạy",
-    "kém", "tệ",
+    "máy nóng", "nóng máy", "bị nóng", "mùi khét", "bốc khói", "cháy", "nổ",
+    "chập điện", "giật điện", "quá nhiệt", "dừng sản xuất", "ngừng máy",
+    "máy dừng", "ngừng quay", "dừng quay", "ngừng chạy", "ngừng hoạt động",
+    "đứng máy", "chết máy", "lỗi", "hỏng", "không lên", "không hoạt động",
+    "không bật", "không chạy", "không quay", "không khởi động",
+    "bị kẹt", "kẹt trục", "rung lắc", "kêu to", "rò rỉ",
+    "mất nguồn", "kém", "tệ",
 ]
 
 POSITIVE_HINTS = [
@@ -117,9 +123,10 @@ def _find_all_spans(text, keyword):
     if spans:
         return spans
 
-    if _has_vietnamese_diacritics(text):
-        return []
-
+    # Single-word keywords require exact diacritics to prevent homograph false positives
+    # (e.g. 'nó' vs 'nổ', 'chạy' vs 'cháy', 'không' vs 'hỏng').
+    # Multi-word phrases safely fall back to accent-insensitive matching even in mixed-diacritic text
+    # (e.g. 'bị qua nhiệt khi mới hoạt động' still matches 'quá nhiệt').
     if " " not in kw:
         return []
 

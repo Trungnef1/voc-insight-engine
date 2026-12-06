@@ -67,17 +67,18 @@ async function refreshReviewPage() {
             <span class="badge">Owner: ${escapeHtml(a.owner)}</span>
             <span class="badge">Due: ${escapeHtml(a.due_date || "chưa đặt")}</span>
             <span class="badge">Ref: ${escapeHtml(a.evidence_ref || "N/A")}</span>
-            <span class="badge ${a.status === "accepted" || a.status === "completed" ? "badge-status-approved" : a.status === "rejected" ? "badge-status-rejected" : "badge-quarantine"}">
+            <span class="badge ${["accepted", "implemented", "outcome_reviewed", "completed"].includes(a.status) ? "badge-status-approved" : a.status === "rejected" ? "badge-status-rejected" : "badge-quarantine"}">
               ${escapeHtml(a.status.toUpperCase())}
             </span>
           </div>
-          ${a.outcome_note ? `<div class="override-meta">Bằng chứng kết quả (INS 07): ${escapeHtml(a.outcome_note)}${a.completed_at ? ` (${escapeHtml(a.completed_at)})` : ""}</div>` : ""}
+          ${a.outcome_note ? `<div class="override-meta">Bằng chứng triển khai / kết quả (INS 07): ${escapeHtml(a.outcome_note)}${a.completed_at ? ` (${escapeHtml(a.completed_at)})` : ""}</div>` : ""}
           <div class="review-bar" style="flex-wrap:wrap;">
-            <input class="review-note-input" type="text" data-outcome-for="${a.id}" value="${escapeHtml(a.outcome_note || "")}" placeholder="Bằng chứng kết quả thực hiện (INS 07)...">
-            <button class="btn btn-ok btn-sm" data-astatus="accepted" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Accept</button>
-            <button class="btn btn-primary btn-sm" data-astatus="completed" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Hoàn tất</button>
-            <button class="btn btn-warn btn-sm" data-astatus="deferred" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Defer</button>
-            <button class="btn btn-danger btn-sm" data-astatus="rejected" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Reject</button>
+            <input class="review-note-input" type="text" data-outcome-for="${a.id}" value="${escapeHtml(a.outcome_note || "")}" placeholder="Bằng chứng chủ sở hữu / kết quả thực tế (bắt buộc cho Outcome Reviewed)...">
+            <button class="btn btn-ok btn-sm" data-astatus="accepted" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Chấp nhận (Accept)</button>
+            <button class="btn btn-primary btn-sm" data-astatus="implemented" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Đã triển khai (Implemented)</button>
+            <button class="btn btn-primary btn-sm" data-astatus="outcome_reviewed" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Đánh giá KQ (Outcome Reviewed)</button>
+            <button class="btn btn-warn btn-sm" data-astatus="deferred" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Tạm hoãn (Defer)</button>
+            <button class="btn btn-danger btn-sm" data-astatus="rejected" data-aid="${a.id}" ${canReview ? "" : "disabled"}>Từ chối (Reject)</button>
           </div>
         </article>
       `).join("");

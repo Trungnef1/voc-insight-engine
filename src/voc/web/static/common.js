@@ -323,9 +323,12 @@ function mountTopbar(activeKey, onRoleChange) {
     .join("");
 
   header.innerHTML = `
-    <a class="brand brand-link" href="/">
-      <div class="brand-title">VOC_ENGINE // EMPLOYEE</div>
-      <div class="brand-sub">DETERMINISTIC + GROUNDED + SEC_01/SEC_04</div>
+    <a class="brand brand-link brand-with-logo" href="/">
+      <img src="/static/songnhat-logo.png" alt="Song Nhật Logo" class="brand-logo" />
+      <div class="brand-text">
+        <div class="brand-title">SONG NHẬT // VOC ENGINE</div>
+        <div class="brand-sub">DETERMINISTIC + GROUNDED + SEC 01/04</div>
+      </div>
     </a>
     <nav class="nav-links">${linksHtml}</nav>
     <div id="auth-status-box" class="role-box"></div>
@@ -340,10 +343,13 @@ function mountCustomerTopbar() {
   if (!header) return;
 
   header.innerHTML = `
-    <div class="brand">
-      <div class="brand-title">SONGNHAT VIETNAM // CUSTOMER CARE</div>
-      <div class="brand-sub">CỔNG TIẾP NHẬN Ý KIẾN &amp; HỖ TRỢ KHÁCH HÀNG</div>
-    </div>
+    <a class="brand brand-link brand-with-logo" href="/">
+      <img src="/static/songnhat-logo.png" alt="Song Nhật Logo" class="brand-logo" />
+      <div class="brand-text">
+        <div class="brand-title">SONG NHẬT VIỆT NAM // CHĂM SÓC KHÁCH HÀNG</div>
+        <div class="brand-sub">CỔNG TIẾP NHẬN Ý KIẾN &amp; HỖ TRỢ KỸ THUẬT</div>
+      </div>
+    </a>
     <div class="customer-topbar-badge">KÊNH TIẾP NHẬN CHÍNH THỨC</div>
   `;
 }

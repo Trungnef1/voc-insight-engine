@@ -11,3 +11,5 @@ services:
         value: src
       - key: PYTHON_VERSION
         value: 3.11.11
+      - key: VOC_GEMINI_MODEL
+        value: gemini-3.5-flash-lite

@@ -386,6 +386,87 @@ class WebAppTests(unittest.TestCase):
             mock_ai.shutdown()
             mock_ai.server_close()
 
+    def test_gemini_api_provider_with_pii_masking_and_framing(self):
+        received_prompts = []
+
+        class MockGeminiHandler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):
+                return
+
+            def do_GET(self):
+                if "/models/gemini-2.5-flash" in self.path and "key=AIzaTestKey1234" in self.path:
+                    raw = json.dumps({"name": "models/gemini-2.5-flash", "displayName": "Gemini 2.5 Flash"}).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(raw)
+
+            def do_POST(self):
+                if ":generateContent" in self.path and "key=AIzaTestKey1234" in self.path:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    body = json.loads(self.rfile.read(length).decode("utf-8"))
+                    user_text = body["contents"][0]["parts"][0]["text"]
+                    received_prompts.append(user_text)
+                    model_json = json.dumps({
+                        "themes": ["reported_product_concern"],
+                        "sentiment_hint": "negative",
+                        "aspect_sentiments": {"reported_product_concern": "negative"},
+                        "evidence_quotes": [
+                            {"theme": "reported_product_concern", "quote": "chạy ì ạch rồi lịm dần"},
+                        ],
+                    }, ensure_ascii=False)
+                    raw = json.dumps({
+                        "candidates": [{"content": {"parts": [{"text": model_json}]}}],
+                    }).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(raw)
+
+        mock_gem = HTTPServer(("127.0.0.1", 0), MockGeminiHandler)
+        gem_port = mock_gem.server_address[1]
+        threading.Thread(target=mock_gem.serve_forever, daemon=True).start()
+        try:
+            status, cfg = self._request(
+                "POST",
+                "/api/ai/config",
+                {
+                    "provider": "gemini",
+                    "enabled": True,
+                    "gemini_api_key": "AIzaTestKey1234",
+                    "gemini_model": "gemini-2.5-flash",
+                    "gemini_base_url": f"http://127.0.0.1:{gem_port}/v1beta",
+                },
+                role="admin",
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(cfg["provider"], "gemini")
+            self.assertTrue(cfg["has_gemini_key"])
+            self.assertNotIn("AIzaTestKey1234", cfg["masked_gemini_key"])
+
+            status, health = self._request("POST", "/api/ai/health", {}, role="admin")
+            self.assertEqual(status, 200)
+            self.assertTrue(health["ok"])
+            self.assertEqual(health["remote"]["provider"], "gemini")
+
+            status, res = self._request(
+                "POST",
+                "/api/lexicon/test",
+                {"text": "Động cơ chạy ì ạch rồi lịm dần, gọi 0912345678 nhé."},
+                role="analyst",
+            )
+            self.assertEqual(status, 200)
+            self.assertTrue(res["ai_used"])
+            self.assertEqual(res["ai_provider"], "gemini")
+            self.assertIn("reported_product_concern", res["themes"])
+            self.assertEqual(res["aspect_sentiments"]["reported_product_concern"], "negative")
+            self.assertNotIn("0912345678", received_prompts[0])
+            self.assertIn("[PHONE]", received_prompts[0])
+            self.assertIn("<FEEDBACK_DATA>", received_prompts[0])
+        finally:
+            mock_gem.shutdown()
+            mock_gem.server_close()
+
     def test_aspect_sentiments_abstention_adjudication_and_evaluation(self):
         # 1. Ingest one item with no matching theme (abstention) and one mixed item
         _, abs_res = self._request(

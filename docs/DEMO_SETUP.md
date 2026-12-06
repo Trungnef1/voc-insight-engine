@@ -63,7 +63,15 @@ Mở trình duyệt:
 
 ---
 
-## 4. *(Tùy chọn)* Bật AI Server trên Google Colab Pro (`NGROK_AUTHTOKEN`)
+## 4. *(Tùy chọn)* Bật AI tiếng Việt (Google Gemini API 24/7 hoặc Google Colab Pro)
+
+### Cách A — Dùng thẳng Google Gemini API (khuyên dùng, chạy 24/7 không cần mở Colab)
+1. Lấy API Key miễn phí tại https://aistudio.google.com/apikey.
+2. Đăng nhập `admin`/`reviewer` → mở `http://127.0.0.1:8000/employee/lexicon` (`06_LEXICON`).
+3. Chọn **Nhà cung cấp AI: Google Gemini API**, giữ model `gemini-3.5-flash-lite`, dán **Gemini API Key**, tích **Bật phân tích kết hợp AI** → bấm **Lưu cấu hình AI** → **Kiểm tra kết nối**.
+4. Khi deploy lên **Render.com** (`render.yaml`), chỉ cần thêm 2 biến môi trường trong mục **Environment**: `GEMINI_API_KEY=<key>` và `VOC_AI_ENABLED=true`.
+
+### Cách B — Bật AI Server trên Google Colab Pro (`NGROK_AUTHTOKEN`)
 
 1. Upload và mở file `notebooks/02_colab_pro_ai_server.ipynb` trên Google Colab.
 2. Chọn **Runtime -> Change runtime type -> L4 GPU** (hoặc **T4 GPU**).

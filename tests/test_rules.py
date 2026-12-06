@@ -53,6 +53,18 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(result["aspect_sentiments"]["quotation_clarity"], "positive")
         self.assertEqual(result["aspect_sentiments"]["delivery_communication"], "negative")
 
+    def test_mixed_diacritic_multiword_safety_and_mechanical_failure(self):
+        # Mixed-diacritic typo: 'qua nhiệt' instead of 'quá nhiệt' must still trigger P05
+        r1 = analyze_text("bị qua nhiệt khi mới hoạt động")
+        self.assertIn("P05", {f["rule_id"] for f in r1["priority_flags"]})
+        self.assertIn("reported_product_concern", r1["themes"])
+        self.assertEqual(r1["sentiment_hint"], "negative")
+
+        # Mechanical motor failure wording
+        r2 = analyze_text("motor bị kẹt không quay")
+        self.assertIn("reported_product_concern", r2["themes"])
+        self.assertEqual(r2["sentiment_hint"], "negative")
+
 
 if __name__ == "__main__":
     unittest.main()

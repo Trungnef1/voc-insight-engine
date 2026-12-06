@@ -224,7 +224,7 @@ document.getElementById("btn-test-lexicon").addEventListener("click", async () =
       .join("");
 
     const aiBadge = res.ai_used
-      ? '<span class="badge badge-status-approved">AI: Colab Pro</span>'
+      ? `<span class="badge badge-status-approved">AI: ${res.ai_provider === "gemini" ? "Google Gemini" : "Colab Pro"}</span>`
       : res.ai_error
         ? `<span class="badge badge-quarantine">AI lỗi -> Fallback luật (${escapeHtml(res.ai_error)})</span>`
         : '<span class="badge">Chế độ: Luật từ khóa</span>';
@@ -244,11 +244,31 @@ document.getElementById("btn-test-lexicon").addEventListener("click", async () =
   }
 });
 
+function toggleProviderFields() {
+  const prov = document.getElementById("ai-provider").value;
+  document.getElementById("gemini-fields").classList.toggle("hidden", prov !== "gemini");
+  document.getElementById("gemini-model-wrap").classList.toggle("hidden", prov !== "gemini");
+  document.getElementById("colab-fields").classList.toggle("hidden", prov !== "colab");
+}
+
+document.getElementById("ai-provider").addEventListener("change", toggleProviderFields);
+
 async function loadAiConfig() {
   try {
     const cfg = await api("/api/ai/config");
+    const prov = cfg.provider || "gemini";
+    document.getElementById("ai-provider").value = prov;
+    document.getElementById("ai-gemini-model").value = cfg.gemini_model || "gemini-3.5-flash-lite";
     document.getElementById("ai-url").value = cfg.colab_url || "";
     document.getElementById("ai-enabled").checked = Boolean(cfg.enabled);
+    toggleProviderFields();
+
+    const gKeyInput = document.getElementById("ai-gemini-key");
+    gKeyInput.value = "";
+    gKeyInput.placeholder = cfg.has_gemini_key
+      ? `Đã lưu Gemini Key (${cfg.masked_gemini_key}) — nhập để đổi`
+      : "Dán Gemini API Key (AIza...)";
+
     const tokenInput = document.getElementById("ai-token");
     tokenInput.value = "";
     tokenInput.placeholder = cfg.has_token
@@ -256,7 +276,10 @@ async function loadAiConfig() {
       : "Nhập mã bí mật VOC_AI_TOKEN";
 
     const badge = document.getElementById("ai-status-badge");
-    if (cfg.enabled && cfg.colab_url) {
+    if (cfg.enabled && prov === "gemini" && cfg.has_gemini_key) {
+      badge.className = "badge badge-status-approved";
+      badge.textContent = `ĐANG BẬT GEMINI (${cfg.gemini_model})`;
+    } else if (cfg.enabled && prov === "colab" && cfg.colab_url) {
       badge.className = "badge badge-status-approved";
       badge.textContent = "ĐANG BẬT COLAB AI";
     } else {
@@ -273,10 +296,15 @@ async function loadAiConfig() {
 
 document.getElementById("btn-save-ai").addEventListener("click", async () => {
   try {
+    const prov = document.getElementById("ai-provider").value;
     const payload = {
+      provider: prov,
       enabled: document.getElementById("ai-enabled").checked,
       colab_url: document.getElementById("ai-url").value.trim(),
+      gemini_model: document.getElementById("ai-gemini-model").value,
     };
+    const gKeyVal = document.getElementById("ai-gemini-key").value.trim();
+    if (gKeyVal) payload.gemini_api_key = gKeyVal;
     const tokenVal = document.getElementById("ai-token").value.trim();
     if (tokenVal) payload.api_token = tokenVal;
 
@@ -284,7 +312,7 @@ document.getElementById("btn-save-ai").addEventListener("click", async () => {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    showToast("Đã lưu cấu hình kết nối Google Colab Pro.");
+    showToast(`Đã lưu cấu hình AI (${prov === "gemini" ? "Google Gemini API" : "Google Colab Pro"}).`);
     await loadAiConfig();
   } catch (err) {
     showToast(err.message, true);
@@ -297,8 +325,8 @@ document.getElementById("btn-check-ai").addEventListener("click", async () => {
   try {
     const res = await api("/api/ai/health", { method: "POST", body: "{}" });
     badge.className = "badge badge-status-approved";
-    badge.textContent = `ONLINE (${res.remote?.model || "Colab Pro"})`;
-    showToast("Kết nối Google Colab Pro thành công.");
+    badge.textContent = `ONLINE (${res.remote?.model || "AI"})`;
+    showToast(`Kết nối AI thành công (${res.remote?.provider || "AI"}: ${res.remote?.model || "OK"}).`);
   } catch (err) {
     badge.className = "badge badge-quarantine";
     badge.textContent = "OFFLINE (DÙNG FALLBACK)";
