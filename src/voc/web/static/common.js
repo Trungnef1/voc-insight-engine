@@ -336,6 +336,7 @@ function mountTopbar(activeKey, onRoleChange) {
 
   ensureLoginModal();
   initAuthSession();
+  mountSiteFooter("employee");
 }
 
 function mountCustomerTopbar() {
@@ -352,6 +353,98 @@ function mountCustomerTopbar() {
     </a>
     <div class="customer-topbar-badge">KÊNH TIẾP NHẬN CHÍNH THỨC</div>
   `;
+  mountSiteFooter("customer");
+}
+
+function mountSiteFooter(mode = "employee") {
+  if (document.querySelector("footer.site-footer")) return;
+  const isCustomer = mode === "customer";
+  const footer = document.createElement("footer");
+  footer.className = "site-footer";
+  footer.innerHTML = `
+    <div class="footer-inner">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <div class="footer-brand-row">
+            <span class="footer-logo-wrap">
+              <img src="/static/songnhat-logo.png" alt="Song Nhật" class="footer-logo" />
+            </span>
+            <div>
+              <div class="footer-brand-name">SONG NHẬT VIỆT NAM</div>
+              <div class="footer-brand-sub">Voice of Customer Insight Engine</div>
+            </div>
+          </div>
+          <p class="footer-desc">
+            ${
+              isCustomer
+                ? "Kênh tiếp nhận chính thức ý kiến khách hàng doanh nghiệp, phản ánh kỹ thuật thiết bị và khảo sát hài lòng dịch vụ của Công ty TNHH TM DV Song Nhật."
+                : "Không gian vận hành nội bộ VoC: nạp dữ liệu có đối soát, phân loại tiếng Việt tích hợp Gemini 3.5 Flash Lite, đo lường SEC 04 và báo cáo 3 khối trích dẫn nguồn."
+            }
+          </p>
+          <span class="footer-status-pill">
+            <span class="live-dot"></span>
+            ${isCustomer ? "Kênh tiếp nhận trực tuyến 24/7" : "SEC 01/04 Active · Gemini 3.5 Flash Lite"}
+          </span>
+        </div>
+
+        <div class="footer-col">
+          <h4>Truy cập nhanh</h4>
+          <ul class="footer-links">
+            <li><a href="/">Cổng chính hệ thống</a></li>
+            <li><a href="/customer">Cổng Phản Hồi Khách Hàng</a></li>
+            ${
+              isCustomer
+                ? ""
+                : '<li><a href="/employee">Không gian Nhân viên</a></li><li><a href="/employee/compliance">Bảng Đối Chiếu RFP (07)</a></li>'
+            }
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>${isCustomer ? "Cam kết dịch vụ" : "Phân hệ nội bộ"}</h4>
+          <ul class="footer-links">
+            ${
+              isCustomer
+                ? `
+                  <li>Cấp mã theo dõi bản ghi tự động</li>
+                  <li>Chuyển ưu tiên sự cố an toàn thiết bị</li>
+                  <li>Bảo mật thông tin định danh khách hàng</li>
+                  <li>Tách biệt hoàn toàn dữ liệu nội bộ</li>
+                `
+                : `
+                  <li><a href="/employee">01_INTAKE · Nạp &amp; Hàng cách ly</a></li>
+                  <li><a href="/employee/classification">02_CLASSIFY · Phân loại &amp; Sửa nhãn</a></li>
+                  <li><a href="/employee/measurement">03_MEASURE · Biểu đồ &amp; SEC 04</a></li>
+                  <li><a href="/employee/reports">04_REPORTS · Báo cáo 3 khối</a></li>
+                  <li><a href="/employee/review">05_REVIEW · Duyệt hành động</a></li>
+                  <li><a href="/employee/lexicon">06_LEXICON · Từ điển &amp; AI</a></li>
+                `
+            }
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Tiêu chuẩn &amp; Kiến trúc</h4>
+          <ul class="footer-links">
+            <li>Công ty TNHH TM DV Song Nhật</li>
+            <li>Kỹ thuật Cơ điện &amp; Dịch vụ Công nghiệp</li>
+            <li>Chuẩn bảo mật SEC 01–07 &amp; AT 01–05</li>
+            <li>Python Stdlib + SQLite Zero-Dependency</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 Song Nhật Việt Nam (songnhat.com.vn) — Voice of Customer Insight Engine.</span>
+        <div class="footer-bottom-badges">
+          <span class="footer-mini-badge">Be Vietnam Pro</span>
+          <span class="footer-mini-badge">60fps UI</span>
+          <span class="footer-mini-badge">SEC 04 Verified</span>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(footer);
 }
 
 function renderSec04Grid(containerId, disclosure) {

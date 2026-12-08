@@ -99,7 +99,7 @@ class WebAppTests(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 302)
             self.assertEqual(ctx.exception.headers.get("Location"), target)
 
-        for asset in ["common.js", "app.js", "classification.js", "measurement.js", "reports.js", "review.js", "lexicon.js", "compliance.js", "customer.js", "header-bg.jpg"]:
+        for asset in ["common.js", "app.js", "classification.js", "measurement.js", "reports.js", "review.js", "lexicon.js", "compliance.js", "customer.js", "portal-motion.js", "songnhat-logo.png", "header-bg.jpg"]:
             with self.opener.open(f"{self.base_url}/static/{asset}") as resp:
                 self.assertEqual(resp.status, 200)
 

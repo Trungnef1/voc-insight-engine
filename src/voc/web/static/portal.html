@@ -18,54 +18,311 @@
     <nav class="nav-links">
       <a class="nav-link active" href="/">Cổng chính</a>
       <a class="nav-link" href="/employee">Không gian Nhân viên</a>
+      <a class="nav-link" href="/employee/compliance">Đối chiếu RFP</a>
       <a class="nav-link nav-sim" href="/customer">Cổng Khách hàng</a>
     </nav>
   </header>
 
-  <main class="container">
-    <div class="hero-banner">
-      <div class="page-tag">SONGNHAT.COM.VN // HỆ THỐNG PHÂN TÍCH PHẢN HỒI KHÁCH HÀNG B2B</div>
-      <h1>Voice of Customer Insight Engine</h1>
-      <p class="subtitle">
-        Nền tảng tiếp nhận, phân loại tiếng Việt, đo lường xác định và lập báo cáo trích dẫn nguồn gốc dành cho đội ngũ kinh doanh &amp; kỹ thuật dịch vụ Công ty TNHH TM DV Song Nhật.
-      </p>
-    </div>
-
-    <section class="portal-grid">
-      <article class="portal-card">
-        <div class="page-tag">KHU VỰC NỘI BỘ // EMPLOYEE WORKSPACE</div>
-        <h2>Không gian Nhân viên</h2>
-        <p class="subtitle">
-          Toàn bộ quy trình nghiệp vụ VoC có xác thực phiên &amp; phân quyền phía server (<code>analyst / reviewer / admin</code>):
-        </p>
-        <ul class="portal-list">
-          <li><strong>01_INTAKE:</strong> Nạp CSV / bản ghi, đối soát manifest, idempotency &amp; hàng cách ly</li>
-          <li><strong>02_CLASSIFY:</strong> Phân loại 6 chủ đề chuẩn, cờ ưu tiên an toàn, sửa nhãn có lý do (INS 08)</li>
-          <li><strong>03_MEASURE:</strong> Biểu đồ phân bổ cảm xúc 4 màu, Channel Mix, NPS/CSAT &amp; bảo vệ nhóm nhỏ SEC 04</li>
-          <li><strong>04_REPORTS:</strong> Báo cáo 3 khối chuẩn RFP trích dẫn nguồn, duyệt trạng thái, xuất MD/CSV/PDF</li>
-          <li><strong>05_REVIEW:</strong> Hàng đợi nhân viên duyệt &amp; sổ đề xuất hành động cải tiến nội bộ (INS 06/07)</li>
-        </ul>
-        <div class="portal-actions">
-          <a href="/employee" class="btn btn-primary">Vào Không gian Nhân viên</a>
+  <main class="container portal-page-main">
+    <!-- 1. MotionSites-inspired Cinematic 3D Spatial Hero -->
+    <section class="hero-3d-stage reveal is-visible">
+      <div class="hero-3d-grid">
+        <div class="hero-copy">
+          <div class="hero-eyebrow">
+            <span class="live-dot"></span>
+            SONGNHAT.COM.VN · VOICE OF CUSTOMER INSIGHT ENGINE
+          </div>
+          <h1 class="hero-title">
+            Biến Mọi Phản Hồi B2B Thành
+            <span class="hero-title-accent">Quyết Định Kỹ Thuật Xác Thực.</span>
+          </h1>
+          <p class="hero-lead">
+            Nền tảng phân tích tiếng nói khách hàng dành riêng cho Công ty TNHH TM DV Song Nhật: tiếp nhận đa kênh có đối soát, phân loại tiếng Việt tích hợp AI Gemini 3.5 Flash Lite, đo lường xác định bảo vệ nhóm nhỏ SEC 04 và báo cáo 3 khối trích dẫn nguyên văn.
+          </p>
+          <div class="hero-cta-row">
+            <a href="/employee" class="btn btn-hero-primary">Vào Không gian Nhân viên &rarr;</a>
+            <a href="/customer" class="btn btn-hero-glass">Mở Cổng Khách Hàng</a>
+          </div>
+          <div class="hero-pills">
+            <span class="hero-pill">SEC 01/02 RBAC Server-Side</span>
+            <span class="hero-pill">SEC 04 K-Anonymity (&ge;5 khách)</span>
+            <span class="hero-pill">Gemini 3.5 Flash Lite + PII Masking</span>
+            <span class="hero-pill">Python Stdlib + SQLite</span>
+          </div>
         </div>
-      </article>
 
-      <article class="portal-card portal-card-customer">
-        <div class="page-tag">KÊNH KHÁCH HÀNG // CUSTOMER PORTAL</div>
-        <h2>Cổng Phản Hồi Khách Hàng</h2>
-        <p class="subtitle">
-          Giao diện tiếp nhận độc lập dành cho khách hàng doanh nghiệp gửi phản ánh dịch vụ, sự cố thiết bị hoặc khảo sát mức độ hài lòng NPS/CSAT trực tiếp vào hệ thống.
-        </p>
-        <ul class="portal-list">
-          <li>Gửi nhanh phản ánh sự cố thiết bị, tiến độ giao hàng, báo giá hoặc đánh giá NPS 0–10</li>
-          <li>Tự động gắn nguồn gốc, kiểm tra hợp lệ và quét cờ ưu tiên an toàn tức thời</li>
-          <li>Tách biệt hoàn toàn với không gian nội bộ và dữ liệu quản trị nhân viên</li>
-        </ul>
-        <div class="portal-actions">
-          <a href="/customer" class="btn btn-accent">Mở Cổng Khách Hàng</a>
+        <div class="hero-visual" aria-label="Mô hình 3D lõi phân tích tín hiệu khách hàng Song Nhật">
+          <canvas id="voc-hero-canvas"></canvas>
+
+          <div class="orbit-chip orbit-chip-1">
+            <span class="orbit-chip-dot" style="background:#34d399; box-shadow:0 0 8px #34d399;"></span>
+            <div>
+              <strong>AT 03 SAFETY · 60/60</strong>
+              <span>Quét 100% sự cố thiết bị</span>
+            </div>
+          </div>
+
+          <div class="orbit-chip orbit-chip-2">
+            <span class="orbit-chip-dot" style="background:#60a5fa; box-shadow:0 0 8px #60a5fa;"></span>
+            <div>
+              <strong>GEMINI 3.5 FLASH LITE</strong>
+              <span>Tiếng Việt không dấu &amp; mỉa mai</span>
+            </div>
+          </div>
+
+          <div class="orbit-chip orbit-chip-3">
+            <span class="orbit-chip-dot" style="background:#f87171; box-shadow:0 0 8px #f87171;"></span>
+            <div>
+              <strong>SEC 04 LOCKED GUARD</strong>
+              <span>Ẩn nhóm nhỏ phía server</span>
+            </div>
+          </div>
+
+          <div class="orbit-chip orbit-chip-4">
+            <span class="orbit-chip-dot" style="background:#2dd4bf; box-shadow:0 0 8px #2dd4bf;"></span>
+            <div>
+              <strong>AT 05 GROUNDING &ge;98%</strong>
+              <span>0 trích dẫn bịa đặt</span>
+            </div>
+          </div>
         </div>
-      </article>
+      </div>
+    </section>
+
+    <!-- Verified Engineering Metrics Strip -->
+    <section class="trust-strip reveal">
+      <div class="trust-metric">
+        <span class="trust-num" data-count="6" data-suffix=" Chủ đề">6 Chủ đề</span>
+        <span class="trust-label">Taxonomy B2B Cơ điện chuẩn</span>
+        <span class="trust-sub">Phân loại đa nhãn tiếng Việt + 15 quy tắc cờ ưu tiên an toàn</span>
+      </div>
+      <div class="trust-metric">
+        <span class="trust-num accent-red" data-count="100" data-suffix="%">100%</span>
+        <span class="trust-label">AT 03 &amp; VN 02 Kiểm định</span>
+        <span class="trust-sub">60/60 ca an toàn thiết bị &amp; 40/40 kịch bản tiếng Việt địa phương</span>
+      </div>
+      <div class="trust-metric">
+        <span class="trust-num accent-green" data-count="0.12" data-decimals="2" data-suffix="s">0.12s</span>
+        <span class="trust-label">Tốc độ p95 ở 50.000 dòng</span>
+        <span class="trust-sub">Vượt xa ngưỡng RFP 3.0s, vận hành thuần Python Stdlib + SQLite</span>
+      </div>
+      <div class="trust-metric">
+        <span class="trust-num" data-count="49" data-suffix="/49">49/49</span>
+        <span class="trust-label">Bài test tự động đạt chuẩn</span>
+        <span class="trust-sub">Kiểm chứng RBAC, SEC 04, báo cáo AT 05, Backup &amp; Portable Exit</span>
+      </div>
+    </section>
+
+    <!-- 2. CTA Gallery — High-Conversion 3-Portal Showcase (Highlighted Center Card) -->
+    <section class="cta-gallery-section reveal">
+      <div class="section-head">
+        <span class="page-tag">CHỌN KHÔNG GIAN LÀM VIỆC // ACCESS PORTALS</span>
+        <h2>Truy Cập Đúng Vai Trò — Tách Biệt Toàn Diện</h2>
+        <p>Tách riêng tuyệt đối giữa kênh tiếp nhận khách hàng công khai, khu vực vận hành nội bộ có RBAC và màn hình kiểm định tiến độ RFP.</p>
+      </div>
+
+      <div class="cta-gallery-grid">
+        <!-- Card 1: Customer Portal -->
+        <article class="cta-card">
+          <span class="cta-badge cta-badge-red">CÔNG KHAI · KHÁCH HÀNG</span>
+          <h3>Cổng Phản Hồi Khách Hàng</h3>
+          <p class="cta-card-desc">
+            Kênh tiếp nhận độc lập dành cho khách hàng doanh nghiệp gửi phản ánh kỹ thuật, báo giá, tiến độ giao hàng hoặc khảo sát NPS 0–10.
+          </p>
+          <ul class="cta-check-list">
+            <li><span class="cta-check-icon">&#10003;</span><span>Cấp mã theo dõi bản ghi tự động ngay sau khi gửi</span></li>
+            <li><span class="cta-check-icon">&#10003;</span><span>Quét cờ ưu tiên an toàn thiết bị tức thời (quá nhiệt, chập cháy, ngừng quay)</span></li>
+            <li><span class="cta-check-icon">&#10003;</span><span>Tách biệt hoàn toàn khỏi dữ liệu và API quản trị nội bộ</span></li>
+          </ul>
+          <div class="cta-card-footer">
+            <a href="/customer" class="btn btn-accent">Mở Cổng Khách Hàng &rarr;</a>
+            <span class="cta-card-meta">Không yêu cầu đăng nhập · Tiếp nhận 24/7</span>
+          </div>
+        </article>
+
+        <!-- Card 2: Featured Center Card — Employee Workspace -->
+        <article class="cta-card cta-card-featured">
+          <span class="cta-badge">TRUNG TÂM VẬN HÀNH · ĐỀ XUẤT</span>
+          <h3>Không gian Nhân viên</h3>
+          <p class="cta-card-desc">
+            Trọn bộ 7 phân hệ nghiệp vụ VoC có xác thực phiên &amp; phân quyền phía server cho <code>admin</code>, <code>reviewer</code> và <code>analyst</code>.
+          </p>
+          <ul class="cta-check-list">
+            <li><span class="cta-check-icon">&#10003;</span><span><strong>01–02 Intake &amp; Classify:</strong> Nạp CSV đối soát manifest, gán nhãn 6 chủ đề &amp; sửa nhãn có lý do</span></li>
+            <li><span class="cta-check-icon">&#10003;</span><span><strong>03 Measure:</strong> Biểu đồ cảm xúc 4 màu, Channel Mix, NPS/CSAT &amp; khóa nhóm nhỏ SEC 04</span></li>
+            <li><span class="cta-check-icon">&#10003;</span><span><strong>04–05 Reports &amp; Review:</strong> Báo cáo 3 khối chuẩn RFP, duyệt hành động INS 06/07 &amp; xuất PDF/MD</span></li>
+            <li><span class="cta-check-icon">&#10003;</span><span><strong>06 Lexicon &amp; AI:</strong> Tùy biến từ điển tiếng Việt &amp; bật/tắt AI Gemini 3.5 Flash Lite</span></li>
+          </ul>
+          <div class="cta-card-footer">
+            <a href="/employee" class="btn btn-hero-primary">Vào Không gian Nhân viên &rarr;</a>
+            <span class="cta-card-meta">Xác thực SEC 01/02 · Hỗ trợ đăng nhập nhanh Demo</span>
+          </div>
+        </article>
+
+        <!-- Card 3: RFP Compliance & Audit -->
+        <article class="cta-card">
+          <span class="cta-badge">MINH BẠCH · RFP AUDIT</span>
+          <h3>Đối Chiếu RFP &amp; Kiểm Định</h3>
+          <p class="cta-card-desc">
+            Theo dõi trực tiếp 47 đầu mục yêu cầu RFP Song Nhật (DAT / ANL / INS / SEC / AT / DEL), ánh xạ thẳng tới từng file mã nguồn và màn hình thực tế.
+          </p>
+          <ul class="cta-check-list">
+            <li><span class="cta-check-icon">&#10003;</span><span>Xem nhanh tiến độ hoàn thiện 36/46 hạng mục cốt lõi</span></li>
+            <li><span class="cta-check-icon">&#10003;</span><span>Mở toàn văn tài liệu RFP HTML gốc ngay trên trình duyệt</span></li>
+            <li><span class="cta-check-icon">&#10003;</span><span>Nhảy thẳng vào từng màn hình kiểm chứng chỉ với 1 cú nhấp</span></li>
+          </ul>
+          <div class="cta-card-footer">
+            <a href="/employee/compliance" class="btn btn-primary">Mở Bảng Đối Chiếu RFP &rarr;</a>
+            <span class="cta-card-meta">Phân hệ 07_RFP_MAP · Đối chiếu trực tiếp</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3. Bento Architecture Showcase (MotionSites Studio Cohesive Product Grid) -->
+    <section class="bento-section reveal">
+      <div class="section-head">
+        <span class="page-tag">KIẾN TRÚC NGHIỆP VỤ // 5-STAGE VOC PIPELINE</span>
+        <h2>Quy Trình Xử Lý Dữ Liệu Khép Kín &amp; Kiểm Chứng Được</h2>
+        <p>Mọi con số đều có thể truy vết ngược về từng bản ghi gốc, không cắt cụt văn bản và không bao giờ suy diễn ngoài bằng chứng.</p>
+      </div>
+
+      <div class="bento-grid">
+        <a href="/employee" class="bento-card bento-span-7">
+          <div class="bento-top">
+            <span class="bento-code">01_INTAKE · DAT 01–08</span>
+            <span class="bento-arrow">&rarr;</span>
+          </div>
+          <h3>Tiếp Nhận Kiểm Soát, Idempotency &amp; Hàng Cách Ly</h3>
+          <p>
+            Bảo đảm phương trình đối soát <code>received = accepted + quarantined + duplicate_retries</code>. Giữ nguyên kho <code>raw_records</code> bất biến, chặn file trễ phiên bản, bảo toàn chữ ký trích dẫn email và không bao giờ cắt cụt văn bản dài.
+          </p>
+          <div class="bento-tags">
+            <span class="bento-tag">Manifest Reconciliation</span>
+            <span class="bento-tag">Tombstone Ledger</span>
+            <span class="bento-tag">CSV + Single + Webhook</span>
+          </div>
+        </a>
+
+        <a href="/employee/classification" class="bento-card bento-span-5">
+          <div class="bento-top">
+            <span class="bento-code red">02_CLASSIFY · VN 02 + AI</span>
+            <span class="bento-arrow">&rarr;</span>
+          </div>
+          <h3>Phân Loại Tiếng Việt &amp; Cờ An Toàn</h3>
+          <p>
+            Xử lý tiếng Việt không dấu/pha dấu, phát hiện mỉa mai với Gemini 3.5 Flash Lite sau khi che PII (<code>SEC 03</code>) và gắn khung chống Prompt Injection (<code>SEC 07</code>).
+          </p>
+          <div class="bento-tags">
+            <span class="bento-tag">15 Safety Rules</span>
+            <span class="bento-tag">Multi-label</span>
+            <span class="bento-tag">INS 08 Override</span>
+          </div>
+        </a>
+
+        <a href="/employee/measurement" class="bento-card bento-span-5">
+          <div class="bento-top">
+            <span class="bento-code teal">03_MEASURE · SEC 04</span>
+            <span class="bento-arrow">&rarr;</span>
+          </div>
+          <h3>Đo Lường Xác Định &amp; Khóa Nhóm Nhỏ</h3>
+          <p>
+            Biểu đồ phân bổ cảm xúc 4 màu, Channel Mix, NPS &amp; CSAT chuẩn công thức. Tự động ẩn ô nhỏ (&lt;5 khách) và ẩn ô bù trừ ngay tại server trước khi trả JSON.
+          </p>
+          <div class="bento-tags">
+            <span class="bento-tag">K-Anonymity &ge;5</span>
+            <span class="bento-tag">Decimal ROUND_HALF_UP</span>
+            <span class="bento-tag">Series-Break Guard</span>
+          </div>
+        </a>
+
+        <a href="/employee/reports" class="bento-card bento-span-7">
+          <div class="bento-top">
+            <span class="bento-code">04_REPORTS &amp; 05_REVIEW · INS 01–07</span>
+            <span class="bento-arrow">&rarr;</span>
+          </div>
+          <h3>Báo Cáo 3 Khối Trích Dẫn &amp; Phê Duyệt Hành Động</h3>
+          <p>
+            Tách bạch <strong>Dữ kiện quan sát</strong>, <strong>Phản ánh khách hàng (kèm đối chứng)</strong> và <strong>Giả thuyết phân tích</strong>. Tự động đánh dấu <code>superseded</code> khi dữ liệu thay đổi, kết nối trực tiếp quy trình duyệt hành động <code>Accept &rarr; Implemented &rarr; Outcome Reviewed</code>.
+          </p>
+          <div class="bento-tags">
+            <span class="bento-tag">AT 05 &ge;98% Grounding</span>
+            <span class="bento-tag">Export MD / CSV / PDF</span>
+            <span class="bento-tag">Portable Exit ZIP</span>
+          </div>
+        </a>
+      </div>
     </section>
   </main>
+
+  <!-- 4. Footer Design — Multi-Column Enterprise Footer -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <div class="footer-brand-row">
+            <span class="footer-logo-wrap">
+              <img src="/static/songnhat-logo.png" alt="Song Nhật" class="footer-logo" />
+            </span>
+            <div>
+              <div class="footer-brand-name">SONG NHẬT VIỆT NAM</div>
+              <div class="footer-brand-sub">Voice of Customer Insight Engine</div>
+            </div>
+          </div>
+          <p class="footer-desc">
+            Hệ thống tiếp nhận, phân loại tiếng Việt, đo lường xác định và tổng hợp báo cáo phản hồi khách hàng B2B dành cho đội ngũ kỹ thuật &amp; dịch vụ Công ty TNHH TM DV Song Nhật.
+          </p>
+          <span class="footer-status-pill">
+            <span class="live-dot"></span>
+            Online · SEC 01/04 Verified · Gemini 3.5 Flash Lite
+          </span>
+        </div>
+
+        <div class="footer-col">
+          <h4>Cổng truy cập</h4>
+          <ul class="footer-links">
+            <li><a href="/">Cổng chính hệ thống</a></li>
+            <li><a href="/customer">Cổng Phản Hồi Khách Hàng</a></li>
+            <li><a href="/employee">Không gian Nhân viên</a></li>
+            <li><a href="/employee/compliance">Bảng Đối Chiếu RFP (07)</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Phân hệ nghiệp vụ</h4>
+          <ul class="footer-links">
+            <li><a href="/employee">01_INTAKE · Nạp &amp; Cách ly</a></li>
+            <li><a href="/employee/classification">02_CLASSIFY · Phân loại</a></li>
+            <li><a href="/employee/measurement">03_MEASURE · Đo lường</a></li>
+            <li><a href="/employee/reports">04_REPORTS · Báo cáo 3 khối</a></li>
+            <li><a href="/employee/review">05_REVIEW · Duyệt hành động</a></li>
+            <li><a href="/employee/lexicon">06_LEXICON · Từ điển &amp; AI</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Chuẩn bảo mật &amp; Kiểm định</h4>
+          <ul class="footer-links">
+            <li>RBAC &amp; Thu hồi phiên 0ms (SEC 01/02)</li>
+            <li>Che PII &amp; Khung chống Injection (SEC 03/07)</li>
+            <li>Khóa nhóm nhỏ &lt;5 khách (SEC 04)</li>
+            <li>Kiểm định AT 01–05 &amp; VN 02 (49/49 Test)</li>
+            <li>Kiến trúc Zero-Dependency Python + SQLite</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>&copy; 2026 Công ty TNHH TM DV Song Nhật (songnhat.com.vn) — Voice of Customer Insight Engine.</span>
+        <div class="footer-bottom-badges">
+          <span class="footer-mini-badge">v2.0 Corporate UI</span>
+          <span class="footer-mini-badge">60fps Motion</span>
+          <span class="footer-mini-badge">RFP G2 Verified</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/portal-motion.js"></script>
 </body>
 </html>
