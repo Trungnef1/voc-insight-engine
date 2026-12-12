@@ -8,6 +8,7 @@ import {
   Info,
   Loader2,
   ShieldAlert,
+  Trash2,
   UploadCloud,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +21,7 @@ import type { RoleType } from "@/types/voc";
 interface IntakeViewProps {
   role: RoleType;
   data: any;
+  onReload?: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -47,11 +49,11 @@ const SCHEMA_GUIDES: Record<string, { label: string; columns: string }> = {
   },
 };
 
-export function IntakeView({ role, data, onToast }: IntakeViewProps) {
+export function IntakeView({ role, data, onReload, onToast }: IntakeViewProps) {
   const [schema, setSchema] = useState("service_case_feedback");
   const [file, setFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
-  const [submitting, setSubmitting] = useState<"validate" | "ingest" | null>(null);
+  const [submitting, setSubmitting] = useState<"validate" | "ingest" | "clear" | null>(null);
   const [lastResult, setLastResult] = useState<any>(null);
   const [lastError, setLastError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -82,6 +84,7 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
       const res = await apiRequest(endpoint, role, { method: "POST", body: fd });
       setLastResult(res);
       onToast(okMsg);
+      if (mode === "ingest") onReload?.();
     } catch (e: any) {
       const msg = e?.message || "Không thể xử lý tệp CSV";
       setLastError(msg);
@@ -291,6 +294,49 @@ export function IntakeView({ role, data, onToast }: IntakeViewProps) {
                 {submitting === "ingest" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 {submitting === "ingest" ? "Đang nạp dữ liệu..." : "Nạp & Xử lý dữ liệu"}
               </Button>
+              {role === "admin" && (
+                <Button
+                  size="sm"
+                  disabled={submitting !== null}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        "Xác nhận xóa toàn bộ dữ liệu phản hồi, nhãn và hàng đợi Quarantine hiện tại?\nThao tác sẽ ghi nhận vào sổ deletion_ledger (SEC 06) và chuyển các báo cáo cũ sang superseded (DAT 08)."
+                      )
+                    ) {
+                      return;
+                    }
+                    setSubmitting("clear");
+                    setLastError("");
+                    try {
+                      const res = await apiRequest<{ cleared_items: number; superseded_reports: number }>(
+                        "/api/intake/clear",
+                        role,
+                        { method: "POST" }
+                      );
+                      setLastResult(null);
+                      onToast(
+                        `Đã xóa sạch ${res.cleared_items} bản ghi cũ (vô hiệu hóa ${res.superseded_reports} báo cáo).`
+                      );
+                      onReload?.();
+                    } catch (e: any) {
+                      const msg = e?.message || "Không thể xóa dữ liệu cũ";
+                      setLastError(msg);
+                      onToast(`Lỗi: ${msg}`);
+                    } finally {
+                      setSubmitting(null);
+                    }
+                  }}
+                  className={`${saasBtn} border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70`}
+                >
+                  {submitting === "clear" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  {submitting === "clear" ? "Đang xóa dữ liệu..." : "Xóa toàn bộ dữ liệu cũ"}
+                </Button>
+              )}
             </div>
 
             {lastError && (

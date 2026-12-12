@@ -11,8 +11,10 @@ No large LLM or paid API required. Combines:
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
+import urllib.request
 from collections import Counter, defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -144,7 +146,118 @@ def _format_citations(records: List[Dict[str, Any]], limit: int = 4) -> List[Dic
     return out
 
 
+def _enhance_with_llm(
+    question: str,
+    result: Dict[str, Any],
+    history: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """Optionally synthesize a natural Vietnamese response via External OpenAI-compatible API
+    or Local Ollama, strictly grounded on deterministic metrics & citations (INS 04, NFR 04/05).
+    Gracefully falls back to deterministic output when no LLM provider is available."""
+    if result.get("blocked_by_rfp") or result.get("needs_clarification"):
+        result.setdefault("llm_mode", "deterministic_guard")
+        return result
+
+    ext_url = os.environ.get("VOC_AI_API_URL", "").strip()
+    ext_key = os.environ.get("VOC_AI_API_KEY", "").strip()
+    ext_model = os.environ.get("VOC_AI_MODEL", "gpt-4o-mini").strip()
+    ollama_url = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    ollama_model = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b").strip()
+
+    citations_summary = [
+        {
+            "record_id": c.get("record_id"),
+            "product_id": c.get("product_id"),
+            "sentiment": c.get("sentiment"),
+            "excerpt": str(c.get("evidence_span", ""))[:140],
+        }
+        for c in (result.get("citations") or [])[:5]
+    ]
+    system_prompt = (
+        "Bạn là Trợ lý phân tích VoC tiếng Việt của Song Nhật (RFP AI-12). "
+        "QUY TẮC BẮT BUỘC: (1) Chỉ diễn giải dựa trên số liệu xác định và trích dẫn được cung cấp, "
+        "tuyệt đối KHÔNG tự bịa thêm con số hay trích dẫn. (2) Không kết luận nguyên nhân gốc rễ kỹ thuật, "
+        "không chấm điểm nhân viên, không soạn tin nhắn gửi khách. (3) Trả lời súc tích, chuyên nghiệp bằng tiếng Việt "
+        "và nhắc rõ mã record_id khi trích dẫn."
+    )
+    user_payload = (
+        f"Câu hỏi người dùng: {question}\n"
+        f"Tóm tắt xác định từ hệ thống: {result.get('answer', '')}\n"
+        f"Số liệu xác định (JSON): {json.dumps(result.get('grounded_metrics', {}), ensure_ascii=False)}\n"
+        f"Bằng chứng trích nguồn: {json.dumps(citations_summary, ensure_ascii=False)}\n"
+        "Hãy viết câu trả lời tự nhiên, dễ hiểu và giữ nguyên chính xác mọi con số."
+    )
+
+    # 1. Try OpenAI-compatible external API if configured
+    if ext_url and ext_key:
+        try:
+            messages: List[Dict[str, str]] = [{"role": "system", "content": system_prompt}]
+            if history:
+                for h in history[-4:]:
+                    r = h.get("role")
+                    c = str(h.get("content", "")).strip()
+                    if r in {"user", "assistant"} and c:
+                        messages.append({"role": r, "content": c[:500]})
+            messages.append({"role": "user", "content": user_payload})
+            req = urllib.request.Request(
+                ext_url,
+                data=json.dumps(
+                    {"model": ext_model, "messages": messages, "max_tokens": 600, "temperature": 0.2}
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json", "Authorization": f"Bearer {ext_key}"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            text = str(data["choices"][0]["message"]["content"]).strip()
+            if text:
+                result["answer"] = text
+                result["llm_mode"] = f"external_api:{ext_model}"
+                return result
+        except Exception:
+            pass
+
+    # 2. Try Local Ollama if reachable
+    try:
+        req = urllib.request.Request(
+            f"{ollama_url}/api/generate",
+            data=json.dumps(
+                {
+                    "model": ollama_model,
+                    "system": system_prompt,
+                    "prompt": user_payload,
+                    "stream": False,
+                    "options": {"num_predict": 260, "temperature": 0.2},
+                }
+            ).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        text = str(data.get("response", "")).strip()
+        if text:
+            result["answer"] = text
+            result["llm_mode"] = f"ollama:{ollama_model}"
+            return result
+    except Exception:
+        pass
+
+    result["llm_mode"] = "deterministic_offline"
+    return result
+
+
 def answer_copilot_query(
+    question: str,
+    svc: Any,
+    role: str = "admin",
+    history: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    res = _answer_copilot_deterministic(question, svc, role=role, history=history)
+    return _enhance_with_llm(question, res, history=history)
+
+
+def _answer_copilot_deterministic(
     question: str,
     svc: Any,
     role: str = "admin",

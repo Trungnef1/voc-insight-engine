@@ -26,6 +26,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-voc}:${POSTGRES_PASSWORD:-voc}@db:5432/${POSTGRES_DB:-voc_insight}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      VOC_AI_API_URL: ${VOC_AI_API_URL:-}
+      VOC_AI_API_KEY: ${VOC_AI_API_KEY:-}
+      VOC_AI_MODEL: ${VOC_AI_MODEL:-gpt-4o-mini}
     volumes:
       - ./models:/app/models:ro
     ports:

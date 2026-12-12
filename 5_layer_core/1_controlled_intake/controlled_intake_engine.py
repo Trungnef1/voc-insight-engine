@@ -55,10 +55,34 @@ VALID_AUTHOR_ROLES = {"customer", "staff_note", "unknown"}
 VALID_LOAD_MODES = {"snapshot", "increment"}
 
 PRIORITY_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
-    ("overheat", re.compile(r"quá nhiệt|nóng bất thường", re.IGNORECASE)),
-    ("fire_hazard", re.compile(r"cháy nổ|mùi khét|bốc khói|chập điện", re.IGNORECASE)),
-    ("safety_risk", re.compile(r"mất an toàn|tai nạn|nguy hiểm|rò rỉ", re.IGNORECASE)),
-    ("urgent_outage", re.compile(r"ngừng hoạt động|dừng dây chuyền|khẩn cấp", re.IGNORECASE)),
+    (
+        "overheat",
+        re.compile(
+            r"quá nhiệt|qua nhiet|nóng bất thường|nong bat thuong|overheat(?:ing)?",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "fire_hazard",
+        re.compile(
+            r"cháy nổ|chay no|chập cháy|chap chay|mùi khét|mui khet|bốc khói|boc khoi|chập điện|chap dien",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "safety_risk",
+        re.compile(
+            r"mất an toàn|mat an toan|tai nạn|tai nan|nguy hiểm|nguy hiem|rò rỉ|ro ri|giật điện|giat dien|electrical shock",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "urgent_outage",
+        re.compile(
+            r"ngừng hoạt động|ngung hoat dong|dừng dây chuyền|dung day chuyen|dừng máy khẩn cấp|dung may khan cap|khẩn cấp|khan cap",
+            re.IGNORECASE,
+        ),
+    ),
 ]
 
 EMAIL_RE = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")

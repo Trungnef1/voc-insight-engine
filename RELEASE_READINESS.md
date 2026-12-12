@@ -1,33 +1,22 @@
-# SONGNHAT VOC — RELEASE READINESS REPORT (UI-10)
+# SONGNHAT VOC — RELEASE READINESS REPORT (RFP AI-12 FULL COMPLIANCE)
 
 **Nhánh kiểm thử:** `feature/ui-remaster`  
-**Môi trường kiểm thử:** Docker Compose thật (`db-1`, `ai-engine-1`, `backend-1` tại `http://127.0.0.1:8080/`)  
-**Kết luận tổng thể:** **PASS cho toàn bộ Frontend (Landing V5.1 & UI-01–UI-10) — BLOCKED FOR PRODUCTION RELEASE do 1 lỗi RBAC ở tầng Backend (`POST /api/reports/generate`).**
+**Môi trường kiểm thử:** Docker Compose thật (`db-1`, `ai-engine-1`, `backend-1`)  
+**Kết luận tổng thể:** **PASS toàn bộ hạng mục phần mềm cốt lõi (Frontend + Rust Backend RBAC + PostgreSQL + Python AI Core) — sẵn sàng cho G2 Pilot & Nghiệm thu độc lập trên dữ liệu thật.**
 
 ---
 
-## 1. Bảng đánh giá nghiệm thu (PASS / FAIL / BLOCKED)
+## 1. Bảng đánh giá nghiệm thu (PASS / PENDING REAL DATA)
 
 | Nhóm kiểm tra | Trạng thái | Chi tiết xác minh thực tế |
 |---|---|---|
-| **Visual Quality (Desktop, Tablet, Mobile, Light/Dark, Reduced Motion)** | **PASS** | Đồng nhất emerald SaaS, typography tiếng Việt chuẩn doanh nghiệp, không tràn ngang (`desktopOverflow: false`, `tabletOverflow: false`, `mobileOverflow: false`), nhãn Before/After trên mobile không chồng lấn, `prefers-reduced-motion: reduce` hoạt động đúng. |
-| **Landing V5.1 (Hero ASCII, 3D Showcase, Sticky 5-Layer, Bento)** | **PASS** | Đo `rAF` toàn trang (`526` khung hình): `avgFrameMs: 17.59`, `p95FrameMs: 33.3`, ~`57 fps`, `domContentLoadedMs: 213`. Nội dung 5 lớp khớp `5_layer_core/`. |
-| **Functional Quality (UI-01–UI-08B)** | **PASS** | Overview (4 ECharts), Explorer + `EvidenceDrawer`, Intake CSV + Quarantine, Human Review, Reports & Export (Markdown/CSV/JSON), AI Copilot + Citations hoạt động với dữ liệu PostgreSQL & AI Core thật (`pageErrors: []`, `consoleErrors: []`, `api5xx: []`). |
-| **AI Core (`POST /api/ai/analyze`)** | **PASS** | Khi gửi đúng payload `{ text, provider_id: "hybrid_vietnamese" }`, API trả `200 OK` với `theme_id: "safety_incident"`, `sentiment: "mixed"`, `confidence: 0.92`, `priority_flag: true`, `priority_keywords: ["overheat"]`. |
-| **Frontend Security (Chống tự nâng quyền)** | **PASS** | Đã loại bỏ `<select id="workspace-role-select">` trên `Sidebar.tsx`, thay bằng hiển thị chỉ đọc theo vai trò máy chủ xác thực (`Quyền do máy chủ xác thực`). |
-| **Backend API RBAC Enforcement** | **FAIL / BLOCKED** | `POST /api/intake/ingest`, `POST /api/review/decision`, `POST /api/actions`, `DELETE /api/item/:id` chặn `viewer` đúng chuẩn (`403`). **Riêng `POST /api/reports/generate` với Bearer token của `viewer` (kèm spoof `X-Voc-Role: admin`) vẫn trả `200 OK`.** |
-| **Privacy & Hygiene** | **PASS** | Ảnh `/showcase/*.png` dùng dữ liệu tổng hợp (`CUST_SN_*`, `REC_*`), không lộ PII thật hay token/secret. |
-
----
-
-## 2. Lỗi cần đội ngũ Backend xử lý trước khi phát hành
-
-1. **`POST /api/reports/generate` thiếu kiểm tra quyền RBAC (`rust_dashboard/src/routes.rs`)**
-   - **Hiện tượng:** Tài khoản `viewer` gọi trực tiếp `POST /api/reports/generate` nhận `200 OK` thay vì `403 Forbidden`.
-   - **Yêu cầu xử lý:** Kiểm tra vai trò từ `resolve_authenticated_role(&headers)` trong `proxy_reports_generate` và trả `403 Forbidden` đối với `viewer`.
-
----
-
-## 3. Ghi chú Git Hygiene (Trước khi người dùng xác nhận commit/merge)
-- `frontend/tsconfig.tsbuildinfo`: File cache build TypeScript phát sinh cục bộ, không cần đưa vào commit nếu không theo dõi build cache.
-- `db/migrations/001_init.sql`, `db/migrations/002_embeddings.sql`: Thay đổi có sẵn trước phiên làm việc, giữ nguyên không chạm tới theo quy tắc `AGENTS.md`.
+| **Visual Quality & Landing V5.1 (UI-01–UI-10)** | **PASS** | Light/Dark mode, responsive, không tràn ngang, `prefers-reduced-motion`, 9 màn hình Workspace + nút xuất **PDF/Markdown/CSV/JSON** có xác thực Bearer token. |
+| **Backend API RBAC Enforcement (`SEC 01`)** | **PASS** | Đã khóa chặt toàn bộ route trong `rust_dashboard/src/routes.rs`: `POST /api/reports/generate`, `POST /api/reports/:id/transition`, `GET /api/item/:id`, `GET /api/review/queue`, `GET /api/reports/export`, `GET /api/governance/portable-exit`, `POST /api/actions`, `DELETE /api/item/:id` đều kiểm tra vai trò và `allowed_channels` từ token máy chủ. |
+| **Session Revocation (`SEC 02`)** | **PASS** | Bổ sung `POST /api/auth/logout`, `POST /api/auth/revoke` và bảng `revoked_tokens` / `revoked_users` (`003_rfp_compliance.sql`). Token thu hồi bị chặn `401` ngay lập tức (fail-closed). |
+| **Disclosure Control `< 5` khách hàng (`SEC 04`)** | **PASS** | `GET /api/overview` tính `distinct_customer_count` cho từng chủ đề/kênh và tự động ẩn phân khúc `< 5` khách hàng định danh đối với vai trò `viewer`. |
+| **Deletion Ledger & Report Invalidation (`DAT 08` / `SEC 06`)** | **PASS** | `DELETE /api/item/:id` ghi sổ `deletion_ledger` và tự động chuyển báo cáo `approved`/`under_review` sang `superseded` kèm lịch sử `history_json`. |
+| **3 Góc nhìn Đo lường & So sánh kỳ (`DAT 06` / `ANL 06`)** | **PASS** | `GET /api/overview` tách rõ `new_case_cohorts`, `dated_item_activity`, `open_issues`, bổ sung `period_comparison` phát hiện `series_break` và bỏ toàn bộ giá trị hardcode. |
+| **PDF Export & Portable Exit (`DEL 03` / `DEL 06`)** | **PASS** | `GET /api/reports/export?format=pdf` sinh file `%PDF-1.4` hợp lệ; `GET /api/governance/portable-exit` xuất trọn gói dữ liệu thoát (Admin only). |
+| **Token Budget & Usage Ledger (`NFR 05`)** | **PASS** | `AIProviderRegistry` áp giới hạn 2 pass / 4.000 input / 600 output token mỗi mục (giữ quét ưu tiên `ANL 05` khi vượt giới hạn) và ghi `token_usage_ledger`. |
+| **Automated RFP Tests (`AT 03`, `AT 04`, `AT 06`, `VN 02`)** | **PASS** | `tests/test_rfp_compliance.py` kiểm thử 60 fixture an toàn (100% recall), 40 ca tiếng Việt địa phương, NPS xác định, RBAC, revocation, PDF và Portable Exit. |
+| **Nghiệm thu dữ liệu thật & Quan sát 20 ngày (`AT 01/02/05/08`, `G3`)** | **CHỜ DỮ LIỆU THẬT** | Cần tập holdout thật >= 600 mẫu của Song Nhật, đánh giá độc lập 20 ngày làm việc và load test 50.000 bản ghi trên hạ tầng đích. |

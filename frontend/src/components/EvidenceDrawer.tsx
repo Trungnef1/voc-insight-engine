@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, CheckCircle2, Copy, Sparkles, X, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Loader2, Sparkles, Trash2, X, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HighlightSpan } from "@/components/HighlightSpan";
@@ -11,6 +11,8 @@ import type { FeedbackItem } from "@/types/voc";
 
 interface EvidenceDrawerProps {
   item: FeedbackItem | null;
+  canDelete?: boolean;
+  onDelete?: (id: string) => Promise<void> | void;
   onClose: () => void;
   onCopyId: (id: string) => void;
 }
@@ -40,8 +42,9 @@ function attributionLabelVi(val: string): string {
   return map[val] || val;
 }
 
-export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps) {
+export function EvidenceDrawer({ item, canDelete = false, onDelete, onClose, onCopyId }: EvidenceDrawerProps) {
   const [activeAspectIdx, setActiveAspectIdx] = useState(0);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setActiveAspectIdx(0);
@@ -129,13 +132,36 @@ export function EvidenceDrawer({ item, onClose, onCopyId }: EvidenceDrawerProps)
                 </div>
                 <div className="mt-2">{renderStagePill(item)}</div>
               </div>
-              <Button
-                size="sm"
-                onClick={onClose}
-                className="rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none"
-              >
-                <X className="h-3.5 w-3.5" /> {VI_WORKSPACE.evidence.close}
-              </Button>
+              <div className="flex items-center gap-2">
+                {canDelete && onDelete && (
+                  <Button
+                    size="sm"
+                    disabled={deleting}
+                    onClick={async () => {
+                      if (!window.confirm(`Xác nhận xóa bản ghi ${item.record_id}?\nThao tác sẽ ghi sổ kiểm toán (SEC 06) và cập nhật lại báo cáo liên quan (DAT 08).`)) {
+                        return;
+                      }
+                      setDeleting(true);
+                      try {
+                        await onDelete(item.record_id);
+                      } finally {
+                        setDeleting(false);
+                      }
+                    }}
+                    className="rounded-lg border-rose-200 bg-rose-50 font-sans text-xs font-medium normal-case tracking-normal text-rose-700 shadow-none hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+                  >
+                    {deleting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    {deleting ? "Đang xóa..." : "Xóa bản ghi"}
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  onClick={onClose}
+                  className="rounded-lg font-sans text-xs font-medium normal-case tracking-normal shadow-none"
+                >
+                  <X className="h-3.5 w-3.5" /> {VI_WORKSPACE.evidence.close}
+                </Button>
+              </div>
             </div>
 
             {/* Metadata Grid */}

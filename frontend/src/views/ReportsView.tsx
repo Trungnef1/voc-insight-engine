@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EChartBox, type ChartSpec } from "@/components/EChartBox";
-import { apiRequest, sentVariant, THEME_LABELS } from "@/lib/api";
+import { apiRequest, downloadAuthenticatedFile, sentVariant, THEME_LABELS } from "@/lib/api";
 import { formatNumberVi, sentimentLabelVi, stageLabelVi } from "@/locales/vi-VN";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { RoleType } from "@/types/voc";
@@ -308,30 +308,50 @@ export function ReportsView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            href="/api/reports/export?format=md"
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            onClick={() => {
+              downloadAuthenticatedFile("/api/reports/export?format=pdf", role, "songnhat_voc_report.pdf").catch((e) =>
+                onToast(`Lỗi xuất PDF: ${e.message}`)
+              );
+            }}
+          >
+            <Download className="h-3.5 w-3.5" /> PDF
+          </button>
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            onClick={() => {
+              downloadAuthenticatedFile("/api/reports/export?format=md", role, "songnhat_voc_report.md").catch((e) =>
+                onToast(`Lỗi xuất Markdown: ${e.message}`)
+              );
+            }}
           >
             <Download className="h-3.5 w-3.5" /> Markdown
-          </a>
-          <a
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            href="/api/reports/export?format=csv"
-            target="_blank"
-            rel="noreferrer"
+          </button>
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            onClick={() => {
+              downloadAuthenticatedFile("/api/reports/export?format=csv", role, "songnhat_voc_claims.csv").catch((e) =>
+                onToast(`Lỗi xuất CSV: ${e.message}`)
+              );
+            }}
           >
             <Download className="h-3.5 w-3.5" /> CSV
-          </a>
-          <a
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-            href="/api/reports/export?format=json"
-            target="_blank"
-            rel="noreferrer"
+          </button>
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+            onClick={() => {
+              downloadAuthenticatedFile("/api/reports/export?format=json", role, "songnhat_voc_report.json").catch((e) =>
+                onToast(`Lỗi xuất JSON: ${e.message}`)
+              );
+            }}
           >
             <Download className="h-3.5 w-3.5" /> JSON
-          </a>
+          </button>
           <Button
             variant="primary"
             size="sm"

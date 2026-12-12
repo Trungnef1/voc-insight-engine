@@ -38,5 +38,6 @@ dist/
 
 # Local rendered videos & build caches
 videos/
+backups/
 *.tsbuildinfo
 frontend/public/brand/login-hero-art.png

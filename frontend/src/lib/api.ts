@@ -61,6 +61,53 @@ export function clearSessionAuth(): void {
   }
 }
 
+export async function logoutWithRevocation(role: RoleType): Promise<void> {
+  const token = await ensureAuthToken(role);
+  if (token) {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      // still clear local session on network error
+    }
+  }
+  delete tokenCache[role];
+  clearSessionAuth();
+}
+
+export async function downloadAuthenticatedFile(
+  url: string,
+  role: RoleType,
+  fallbackFilename: string
+): Promise<void> {
+  const token = await ensureAuthToken(role);
+  const headers: Record<string, string> = { "X-Voc-Role": role };
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+  const res = await fetch(url, { headers });
+  if (res.status === 401) {
+    clearSessionAuth();
+    window.dispatchEvent(new CustomEvent("voc:session-expired"));
+    throw new Error("Phiên làm việc đã hết hạn hoặc bị thu hồi (SEC 02).");
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error((err as { error?: string }).error || `HTTP ${res.status}`);
+  }
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = objUrl;
+  a.download = fallbackFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+}
+
 export async function loginWithCredentials(username: string, password: string): Promise<VocSession> {
   const res = await fetch("/api/auth/login", {
     method: "POST",

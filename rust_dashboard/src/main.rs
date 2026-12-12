@@ -1,5 +1,6 @@
 mod auth;
 mod models;
+mod pdf;
 mod routes;
 
 use std::env;
@@ -7,6 +8,9 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use axum::{
+    http::HeaderValue,
+    middleware::{self, Next},
+    response::Response,
     routing::{get, patch, post},
     Router,
 };
@@ -50,6 +54,14 @@ async fn main() {
         .await
         .expect("Failed to run SQLx PostgreSQL migrations");
 
+    auth::seed_default_users(&pool).await;
+
+    if env::var("VOC_ENV").unwrap_or_default() == "production"
+        && env::var("VOC_AUTH_SECRET").unwrap_or_default().len() < 24
+    {
+        tracing::warn!("SECURITY WARNING (SEC 07): VOC_AUTH_SECRET is missing or too short in production mode!");
+    }
+
     let state = AppState {
         pool,
         http: reqwest::Client::new(),
@@ -59,6 +71,10 @@ async fn main() {
     let api_router = Router::new()
         .route("/health", get(routes::health))
         .route("/auth/login", post(auth::login))
+        .route("/auth/logout", post(auth::logout))
+        .route("/auth/revoke", post(auth::revoke_user))
+        .route("/admin/users", get(auth::list_users).post(auth::create_user))
+        .route("/admin/users/:username", patch(auth::update_user))
         .route("/overview", get(routes::get_overview))
         .route("/explorer", get(routes::get_explorer))
         .route("/item/:record_id", get(routes::get_item_detail).delete(routes::delete_item))
@@ -67,6 +83,7 @@ async fn main() {
         .route("/intake", get(routes::get_intake))
         .route("/intake/validate", post(routes::proxy_intake_validate))
         .route("/intake/ingest", post(routes::proxy_intake_ingest))
+        .route("/intake/clear", post(routes::clear_intake_data))
         .route("/reports", get(routes::get_reports))
         .route("/reports/generate", post(routes::proxy_reports_generate))
         .route("/reports/export", get(routes::export_report))
@@ -74,6 +91,7 @@ async fn main() {
         .route("/actions", get(routes::get_actions).post(routes::create_action))
         .route("/actions/:action_id", patch(routes::update_action))
         .route("/governance", get(routes::get_governance))
+        .route("/governance/portable-exit", get(routes::export_portable_exit))
         .route("/ai/providers", get(routes::proxy_ai_providers))
         .route("/ai/evaluation", get(routes::proxy_ai_evaluation))
         .route("/ai/analyze", post(routes::proxy_ai_analyze))
@@ -87,10 +105,27 @@ async fn main() {
     let app = Router::new()
         .nest("/api", api_router)
         .fallback_service(spa)
+        .layer(middleware::from_fn(security_headers_middleware))
         .layer(CorsLayer::permissive());
 
     let addr = SocketAddr::from(([0, 0, 0, 0], port));
     tracing::info!("SongNhat VoC Axum+SQLx Backend listening on http://{addr}");
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
     axum::serve(listener, app).await.unwrap();
+}
+
+async fn security_headers_middleware(
+    req: axum::extract::Request,
+    next: Next,
+) -> Response {
+    let mut res = next.run(req).await;
+    let headers = res.headers_mut();
+    headers.insert("X-Content-Type-Options", HeaderValue::from_static("nosniff"));
+    headers.insert("X-Frame-Options", HeaderValue::from_static("DENY"));
+    headers.insert("Referrer-Policy", HeaderValue::from_static("strict-origin-when-cross-origin"));
+    headers.insert(
+        "Permissions-Policy",
+        HeaderValue::from_static("camera=(), microphone=(), geolocation=()"),
+    );
+    res
 }

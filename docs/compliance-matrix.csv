@@ -1,48 +1,48 @@
-﻿req_id,summary,core_or_option,component,owner_role,design,test,status
-DAT 01,"Lineage: giữ khóa, phiên bản, thời gian, vai trò tác giả",Core,Intake,DE1,,,Sẽ làm
-DAT 02,"Batch: đối soát dòng, retry idempotent, tombstone",Core,Intake,DE1,,,Sẽ làm
-DAT 03,"Không cắt cụt âm thầm, hàng chờ review",Core,Intake,DE1,,,Sẽ làm
-DAT 04,"Khóa customer/case được cung cấp, không tự gộp",Core,Intake,DE1,,,Sẽ làm
-DAT 05,"Xử lý trùng lặp, tin chuyển tiếp, tái diễn",Core,Measurement,DE2,,,Sẽ làm
-DAT 06,"Đơn vị và mẫu số: item, case, customer",Core,Measurement,DE2,,,Sẽ làm
-DAT 07,"Ngày sự kiện/trích xuất/nhập, ngày không rõ",Core,Measurement,DE2,,,Sẽ làm
-DAT 08,Sửa nguồn làm vô hiệu số liệu liên quan,Core,Intake,DE1,,,Sẽ làm
-ANL 01,"Baseline: thủ công, từ khóa, bộ phân loại",Core,Analysis,NLP1,,,Sẽ làm
-ANL 02,"Theme kèm span, needs review",Core,Analysis,NLP1,,,Sẽ làm
-ANL 03,"Sentiment theo khía cạnh, 4 nhãn",Core,Analysis,NLP2,,,Sẽ làm
-ANL 04,Allegation: không kết luận lỗi/nguyên nhân,Core,Analysis,NLP2,,,Sẽ làm
-ANL 05,Cờ ưu tiên bằng luật,Core,Analysis,NLP1,,,Sẽ làm
-ANL 06,Xu hướng so cùng kỳ,Core,Measurement,DE2,,,Sẽ làm
-ANL 07,NPS/CSAT chỉ từ rating thật,Core,Measurement,DE2,,,Sẽ làm
-ANL 08,"Không suy churn, ý định mua, hiệu suất nhân viên",Core,Governance,PO,,,Sẽ làm
-INS 01,Cấu trúc báo cáo,Core,Workspace,NLP2,,,Sẽ làm
-INS 02,Mỗi nhận định trỏ về nguồn,Core,Workspace,NLP2,,,Sẽ làm
-INS 03,"Ví dụ đại diện, ẩn danh",Core,Workspace,NLP1,,,Sẽ làm
-INS 04,Số liệu do code tính,Core,Measurement,DE2,,,Sẽ làm
-INS 05,Trạng thái duyệt báo cáo,Core,Workspace,TL,,,Sẽ làm
-INS 06,Sổ đề xuất hành động,Core,Workspace,FE,,,Sẽ làm
-INS 07,Bằng chứng kết quả hành động,Core,Workspace,FE,,,Sẽ làm
-INS 08,Sửa nhãn có lý do,Core,Workspace,FE,,,Sẽ làm
-SEC 01,Phân quyền phía server,Core,Operations,TL,,,Sẽ làm
-SEC 02,Thu hồi quyền,Core,Operations,TL,,,Sẽ làm
-SEC 03,Ẩn thông tin cá nhân trước khi gọi LLM,Core,Operations,QA,,,Sẽ làm
-SEC 04,Ẩn nhóm dưới 5 khách,Core,Measurement,DE2,,,Sẽ làm
-SEC 05,"Cơ sở xử lý dữ liệu, luật VN",Core,Governance,PO,,,Sẽ làm
-SEC 06,Lưu trữ và xóa,Core,Operations,DE1,,,Sẽ làm
-SEC 07,"Kiểm soát kỹ thuật, prompt injection",Core,Operations,QA,,,Sẽ làm
-SEC 08,Xác nhận áp dụng AI/privacy/cyber,Core,Governance,PO,,,Sẽ làm
-AT 01,"Theme macro F1 >= 0.85, không theme < 0.75",Core,Evaluation,NLP1,,,Sẽ làm
-AT 02,Aspect sentiment macro F1 >= 0.80,Core,Evaluation,NLP2,,,Sẽ làm
-AT 03,60 ca an toàn đều sinh cờ,Core,Evaluation,QA,,,Sẽ làm
-AT 04,Test đếm tham chiếu,Core,Evaluation,QA,,,Sẽ làm
-AT 05,Grounding báo cáo >= 98%,Core,Evaluation,NLP2,,,Sẽ làm
-AT 06,"Bảo mật và vòng đời, 0 lộ dữ liệu",Core,Evaluation,QA,,,Sẽ làm
-AT 07,"Vận hành, không cắt cụt âm thầm",Core,Evaluation,QA,,,Sẽ làm
-AT 08,Giảm >= 25% thời gian xử lý,Core,Evaluation,QA,,,Sẽ làm
-DEL 01,Discovery,Core,Governance,PO,,,Sẽ làm
-DEL 02,Thiết kế,Core,Governance,TL,,,Sẽ làm
-DEL 03,"Core pilot (nhập, phân tích, dashboard, xuất PDF/CSV)",Core,Workspace,FE,,,Sẽ làm
-DEL 04,Đánh giá độc lập,Core,Evaluation,QA,,,Sẽ làm
-DEL 05,Bàn giao,Core,Operations,TL,,,Sẽ làm
-DEL 06,Thoát và xuất dữ liệu,Core,Operations,TL,,,Sẽ làm
+req_id,summary,core_or_option,component,owner_role,design,test,status
+DAT 01,"Lineage: giữ khóa, phiên bản, thời gian, vai trò tác giả",Core,Intake,DE1,5_layer_core/1_controlled_intake/controlled_intake_engine.py,5_layer_core/1_controlled_intake/test_controlled_intake.py,Hoàn thành
+DAT 02,"Batch: đối soát dòng, retry idempotent, tombstone",Core,Intake,DE1,5_layer_core/1_controlled_intake/controlled_intake_engine.py,5_layer_core/1_controlled_intake/test_controlled_intake.py,Hoàn thành
+DAT 03,"Không cắt cụt âm thầm, hàng chờ review",Core,Intake,DE1,5_layer_core/1_controlled_intake/controlled_intake_engine.py,tests/test_rfp_compliance.py,Hoàn thành
+DAT 04,"Khóa customer/case được cung cấp, không tự gộp",Core,Intake,DE1,db/migrations/001_init.sql,tests/test_counting.py,Hoàn thành
+DAT 05,"Xử lý trùng lặp, tin chuyển tiếp, tái diễn",Core,Measurement,DE2,db/migrations/003_rfp_compliance.sql,tests/test_rfp_compliance.py,Hoàn thành
+DAT 06,"Đơn vị và mẫu số: item, case, customer, 3 góc nhìn cohort/activity/open",Core,Measurement,DE2,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+DAT 07,"Ngày sự kiện/trích xuất/nhập, ngày không rõ",Core,Measurement,DE2,rust_dashboard/src/routes.rs,tests/test_counting.py,Hoàn thành
+DAT 08,Sửa nguồn/xóa bản ghi làm vô hiệu báo cáo liên quan,Core,Intake,DE1,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+ANL 01,"Baseline: thủ công, từ khóa, bộ phân loại pluggable",Core,Analysis,NLP1,src/voc_app/ai_providers.py,tests/test_voc_app.py,Hoàn thành
+ANL 02,"Theme kèm span, needs review, giới hạn 5 theme",Core,Analysis,NLP1,src/voc_app/ai_providers.py,5_layer_core/2_nlp_classification/test_nlp_classification.py,Hoàn thành
+ANL 03,"Sentiment theo khía cạnh, 4 nhãn",Core,Analysis,NLP2,5_layer_core/2_nlp_classification/nlp_classification_engine.py,tests/test_rfp_compliance.py,Hoàn thành
+ANL 04,Allegation: không kết luận lỗi/nguyên nhân,Core,Analysis,NLP2,rust_dashboard/src/models.rs,tests/test_voc_app.py,Hoàn thành
+ANL 05,Cờ ưu tiên bằng luật độc lập,Core,Analysis,NLP1,5_layer_core/1_controlled_intake/controlled_intake_engine.py,tests/test_rfp_compliance.py,Hoàn thành
+ANL 06,Xu hướng so cùng kỳ và cảnh báo gãy chuỗi,Core,Measurement,DE2,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+ANL 07,NPS/CSAT chỉ từ rating thật,Core,Measurement,DE2,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+ANL 08,"Không suy churn, ý định mua, hiệu suất nhân viên",Core,Governance,PO,rust_dashboard/src/models.rs,tests/test_voc_app.py,Hoàn thành
+INS 01,Cấu trúc báo cáo tách sự kiện/phản ánh/giả thuyết,Core,Workspace,NLP2,5_layer_core/4_insight_workspace/insight_workspace_engine.py,5_layer_core/4_insight_workspace/test_insight_workspace.py,Hoàn thành
+INS 02,Mỗi nhận định trỏ về nguồn và snapshot,Core,Workspace,NLP2,frontend/src/views/ReportsView.tsx,5_layer_core/4_insight_workspace/test_insight_workspace.py,Hoàn thành
+INS 03,"Ví dụ đại diện, ẩn danh, tách quyền xem nguyên văn",Core,Workspace,NLP1,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+INS 04,Số liệu do code tính xác định,Core,Measurement,DE2,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+INS 05,Trạng thái duyệt báo cáo & lịch sử chuyển trạng thái,Core,Workspace,TL,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+INS 06,Sổ đề xuất hành động nội bộ,Core,Workspace,FE,rust_dashboard/src/routes.rs,5_layer_core/5_human_review_governance/test_governance.py,Hoàn thành
+INS 07,Bằng chứng kết quả hành động bắt buộc,Core,Workspace,FE,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+INS 08,Sửa nhãn có lý do và chặn auto-retrain,Core,Workspace,FE,rust_dashboard/src/routes.rs,5_layer_core/5_human_review_governance/test_governance.py,Hoàn thành
+SEC 01,Phân quyền phía server RBAC toàn bộ route,Core,Operations,TL,rust_dashboard/src/auth.rs;rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+SEC 02,Thu hồi quyền tức thì (logout/revoke fail-closed),Core,Operations,TL,rust_dashboard/src/auth.rs;db/migrations/003_rfp_compliance.sql,tests/test_rfp_compliance.py,Hoàn thành
+SEC 03,Ẩn thông tin cá nhân trước khi gọi LLM,Core,Operations,QA,5_layer_core/1_controlled_intake/controlled_intake_engine.py,tests/test_rfp_compliance.py,Hoàn thành
+SEC 04,Ẩn nhóm dưới 5 khách hàng định danh,Core,Measurement,DE2,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+SEC 05,"Cơ sở xử lý dữ liệu, luật VN (R02-R03)",Core,Governance,PO,docs/data-policy.md,,Chờ pháp lý G0/G1
+SEC 06,Lưu trữ xóa & Deletion Ledger,Core,Operations,DE1,db/migrations/003_rfp_compliance.sql;rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+SEC 07,"Kiểm soát kỹ thuật, chống prompt injection",Core,Operations,QA,src/voc_app/copilot.py,tests/test_voc_app.py,Hoàn thành
+SEC 08,Xác nhận áp dụng AI/privacy/cyber (R02-R05),Core,Governance,PO,docs/data-policy.md,,Chờ rà soát G1/G4
+AT 01,"Theme macro F1 >= 0.85, không theme < 0.75",Core,Evaluation,NLP1,5_layer_core/2_nlp_classification/nlp_output/hybrid_benchmark_report.json,5_layer_core/2_nlp_classification/test_nlp_classification.py,Đạt trên synthetic (chờ holdout thật G1)
+AT 02,Aspect sentiment macro F1 >= 0.80,Core,Evaluation,NLP2,5_layer_core/2_nlp_classification/nlp_output/hybrid_benchmark_report.json,5_layer_core/2_nlp_classification/test_nlp_classification.py,Đạt trên synthetic (chờ holdout thật G1)
+AT 03,60 ca an toàn đều sinh cờ (100% recall),Core,Evaluation,QA,5_layer_core/1_controlled_intake/controlled_intake_engine.py,tests/test_rfp_compliance.py,Hoàn thành
+AT 04,Test đếm tham chiếu & NPS,Core,Evaluation,QA,5_layer_core/3_measurement_service/measurement_service_engine.py,tests/test_rfp_compliance.py,Hoàn thành
+AT 05,Grounding báo cáo >= 98% (40 kịch bản/200 claims),Core,Evaluation,NLP2,5_layer_core/4_insight_workspace/insight_workspace_engine.py,,Chờ đánh giá độc lập G3
+AT 06,"Bảo mật và vòng đời, 0 lộ dữ liệu",Core,Evaluation,QA,rust_dashboard/src/auth.rs;rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
+AT 07,"Vận hành, không cắt cụt âm thầm, token ledger",Core,Evaluation,QA,src/voc_app/ai_providers.py,tests/test_rfp_compliance.py,Hoàn thành (chờ load test 50k G3)
+AT 08,Giảm >= 25% thời gian xử lý trên 50 tác vụ,Core,Evaluation,QA,,,Chờ quan sát 20 ngày G3
+DEL 01,Discovery (G0),Core,Governance,PO,docs/defense_brief_ai12.md,,Chờ dữ liệu thật G0
+DEL 02,Thiết kế (G1),Core,Governance,TL,docs/architecture.md;docs/counting-policy.md,,Hoàn thành
+DEL 03,"Core pilot (nhập, phân tích, dashboard, xuất PDF/CSV)",Core,Workspace,FE,rust_dashboard/src/pdf.rs;frontend/src/views/ReportsView.tsx,tests/test_rfp_compliance.py,Hoàn thành
+DEL 04,Đánh giá độc lập (G3),Core,Evaluation,QA,,,Chờ quan sát 20 ngày G3
+DEL 05,Bàn giao (G4),Core,Operations,TL,README.md;docker-compose.yml,,Hoàn thành (pilot)
+DEL 06,Thoát và xuất dữ liệu (Portable Exit),Core,Operations,TL,rust_dashboard/src/routes.rs,tests/test_rfp_compliance.py,Hoàn thành
 OPT,"Audio, connector trực tiếp, writeback",Option,-,-,,,Ngoài phạm vi

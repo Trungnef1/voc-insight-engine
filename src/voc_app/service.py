@@ -132,7 +132,29 @@ class VocService:
         return ROLE_PERMISSIONS.get(role, ROLE_PERMISSIONS["reviewer"])
 
     def _load_normalized_index(self) -> Dict[str, Dict[str, str]]:
-        index: Dict[str, Dict[str, str]] = {}
+        db_url = os.environ.get("DATABASE_URL", "").strip()
+        if db_url:
+            try:
+                import psycopg2  # type: ignore
+
+                index: Dict[str, Dict[str, str]] = {}
+                with psycopg2.connect(db_url) as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SELECT record_id, site, full_text, passage_anchor FROM items WHERE status = 'ACTIVE'"
+                        )
+                        for rid, site, full_text, anchor in cur.fetchall():
+                            index[rid] = {
+                                "record_id": rid,
+                                "site": site or "unknown",
+                                "text": full_text or "",
+                                "passage_anchor": anchor or "",
+                            }
+                return index
+            except Exception:
+                pass
+
+        index = {}
         if not self.norm_dir.exists():
             return index
         for csv_path in sorted(self.norm_dir.glob("normalized_*.csv")):
@@ -145,7 +167,80 @@ class VocService:
         return index
 
     def _load_classifications(self) -> List[Dict[str, Any]]:
-        records: List[Dict[str, Any]] = []
+        db_url = os.environ.get("DATABASE_URL", "").strip()
+        if db_url:
+            try:
+                import psycopg2  # type: ignore
+
+                with psycopg2.connect(db_url) as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            SELECT record_id, case_id, customer_id, channel, site, product_id,
+                                   event_time, author_role, attribution_type, rating, batch_id,
+                                   source_version, taxonomy_version, model_version, label_stage,
+                                   needs_review, uncertainty_reason, priority_flag, priority_keywords,
+                                   full_text
+                            FROM items
+                            WHERE status = 'ACTIVE'
+                            ORDER BY priority_flag DESC, record_id ASC
+                            """
+                        )
+                        item_rows = cur.fetchall()
+                        cur.execute(
+                            """
+                            SELECT record_id, theme_id, theme_label, sentiment,
+                                   evidence_span, span_start, span_end, confidence
+                            FROM labels
+                            """
+                        )
+                        labels_by_rec: Dict[str, List[Dict[str, Any]]] = {}
+                        for rid, tid, tlabel, sent, span, s_start, s_end, conf in cur.fetchall():
+                            labels_by_rec.setdefault(rid, []).append(
+                                {
+                                    "theme_id": tid,
+                                    "theme_label": tlabel,
+                                    "sentiment": sent,
+                                    "evidence_span": span or "",
+                                    "span_start": int(s_start or 0),
+                                    "span_end": int(s_end or 0),
+                                    "confidence": float(conf or 0.7),
+                                }
+                            )
+
+                records: List[Dict[str, Any]] = []
+                for r in item_rows:
+                    rid = r[0]
+                    records.append(
+                        {
+                            "record_id": rid,
+                            "case_id": r[1] or "unknown",
+                            "customer_id": r[2] or "unknown",
+                            "channel": r[3] or "unknown",
+                            "site": r[4] or "unknown",
+                            "product_id": r[5] or "unknown",
+                            "event_time": r[6] or "unknown",
+                            "author_role": r[7] or "unknown",
+                            "attribution_type": r[8] or "customer_report",
+                            "rating": "" if r[9] is None else str(r[9]),
+                            "batch_id": r[10] or "",
+                            "source_version": r[11] or "",
+                            "taxonomy_version": r[12] or "tax-v1.1.0-b2b",
+                            "model_version": r[13] or "hybrid-vietnamese",
+                            "label_stage": r[14] or "draft",
+                            "needs_review": bool(r[15]),
+                            "uncertainty_reason": r[16] or "",
+                            "priority_flag": bool(r[17]),
+                            "priority_keywords": r[18] if isinstance(r[18], list) else [],
+                            "_text": r[19] or "",
+                            "aspects": labels_by_rec.get(rid, []),
+                        }
+                    )
+                return records
+            except Exception:
+                pass
+
+        records = []
         if not self.classifications_path.exists():
             return records
         with self.classifications_path.open("r", encoding="utf-8") as f:
@@ -666,13 +761,41 @@ class VocService:
             "quarantine_rows": quarantine_rows[:100],
         }
 
+    def _parse_and_normalize_csv(self, csv_text: str) -> List[Dict[str, str]]:
+        """Parse uploaded CSV flexibly (supports comma/semicolon, strips BOM/header spaces,
+        defaults record_version='1' when column absent, normalizes staff_note/nps_score)."""
+        cleaned = csv_text.lstrip("\ufeff")
+        first_line = cleaned.splitlines()[0] if cleaned.splitlines() else ""
+        delimiter = ";" if first_line.count(";") > first_line.count(",") else ","
+        reader = csv.DictReader(io.StringIO(cleaned), delimiter=delimiter)
+        fieldnames = [f.strip() for f in (reader.fieldnames or []) if f]
+        has_version_col = "record_version" in fieldnames
+        rows: List[Dict[str, str]] = []
+        for raw in reader:
+            row: Dict[str, str] = {
+                (k.strip() if k else ""): (v.strip() if isinstance(v, str) else "")
+                for k, v in raw.items()
+                if k is not None
+            }
+            if not has_version_col:
+                row["record_version"] = "1"
+            if row.get("author_role") == "staff_note":
+                row["author_role"] = "staff"
+            if not row.get("rating") and row.get("nps_score"):
+                row["rating"] = row["nps_score"]
+            if not row.get("case_key") and row.get("case_id"):
+                row["case_key"] = row["case_id"]
+            if not row.get("customer_key") and row.get("customer_id"):
+                row["customer_key"] = row["customer_id"]
+            rows.append(row)
+        return rows
+
     def validate_uploaded_csv(self, csv_text: str, schema_name: str) -> Dict[str, Any]:
         """Validate a static CSV batch using `src/voc/validator.py` (controlled intake gate)."""
         from voc.validator import validate_rows
         from voc.counting import count_units
 
-        reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
-        rows = list(reader)
+        rows = self._parse_and_normalize_csv(csv_text)
         manifest = validate_rows(rows, schema_name)
         units = count_units(manifest.accepted_rows)
         return {
@@ -715,7 +838,9 @@ class VocService:
         policy = self.get_role_policy(role)
         if not policy["can_review"]:
             raise PermissionError("Not permitted to generate reports.")
-        # Recompute snapshot first so report reflects latest reviewed counts
+        # Sync live PostgreSQL items to classifications_path before computing snapshot & bundle
+        live_records = self._load_classifications()
+        self._save_classifications(live_records)
         snapshot = self._run_measurement_safe()
         bundle = self._workspace_mod.build_report_bundle(
             self.snapshot_path,
@@ -725,6 +850,42 @@ class VocService:
             use_ollama=False,
         )
         entry = self._gov().register_report(self.bundle_path)
+
+        # Persist generated report directly into PostgreSQL `report_registry` so Rust GET /api/reports sees it immediately
+        db_url = os.environ.get("DATABASE_URL", "").strip()
+        if db_url:
+            try:
+                import psycopg2  # type: ignore
+                from psycopg2.extras import Json  # type: ignore
+
+                with psycopg2.connect(db_url) as conn:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            INSERT INTO report_registry
+                                (report_id, snapshot_id, policy_version, status, named_owner, decision_reason, bundle_json, updated_at, history_json)
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (report_id) DO UPDATE SET
+                                snapshot_id = EXCLUDED.snapshot_id,
+                                status = EXCLUDED.status,
+                                bundle_json = EXCLUDED.bundle_json,
+                                updated_at = EXCLUDED.updated_at
+                            """,
+                            (
+                                entry["report_id"],
+                                entry["snapshot_id"],
+                                entry.get("policy_version", "policy-v1.0.0"),
+                                entry.get("status", "draft"),
+                                entry.get("named_owner"),
+                                entry.get("decision_reason", ""),
+                                Json(bundle),
+                                entry.get("updated_at", datetime.now().isoformat(timespec="seconds")),
+                                Json(entry.get("history", [])),
+                            ),
+                        )
+            except Exception as exc:
+                print(f"[generate_new_report] PG persist warning: {exc}")
+
         return {"report": entry, "bundle": bundle, "snapshot_id": snapshot["snapshot_id"]}
 
     def transition_report(
@@ -802,8 +963,7 @@ class VocService:
             raise PermissionError("Only Admin/VoC Lead can ingest a new batch into the store.")
         from voc.validator import validate_rows
 
-        reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
-        rows = list(reader)
+        rows = self._parse_and_normalize_csv(csv_text)
         manifest = validate_rows(rows, schema_name)
         accepted = manifest.accepted_rows
         if not accepted:
@@ -852,8 +1012,8 @@ class VocService:
             author_role = row.get("author_role") or ("customer" if schema_name == "survey_response" else "unknown")
             rec = {
                 "record_id": rid,
-                "case_id": row.get("case_id") or "unknown",
-                "customer_id": row.get("customer_id") or "unknown",
+                "case_id": row.get("case_id") or row.get("case_key") or "unknown",
+                "customer_id": row.get("customer_id") or row.get("customer_key") or "unknown",
                 "channel": row.get("channel") or ("survey" if schema_name == "survey_response" else "unknown"),
                 "product_id": row.get("product_id") or "unknown",
                 "event_time": row.get("event_time") or "unknown",

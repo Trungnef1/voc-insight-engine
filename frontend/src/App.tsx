@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { MotionConfig, motion } from "motion/react";
 import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import { FilterBar, type FilterState } from "@/components/layout/FilterBar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar, type DensityMode } from "@/components/layout/Topbar";
 import { Card } from "@/components/ui/card";
-import { apiRequest, clearSessionAuth, getSessionAuth, setSessionAuth } from "@/lib/api";
+import { apiRequest, clearSessionAuth, getSessionAuth, logoutWithRevocation, setSessionAuth } from "@/lib/api";
 import { VI_WORKSPACE } from "@/locales/vi-VN-workspace";
 import type { AIProviderInfo, FeedbackItem, OverviewData, RoleType, ViewType } from "@/types/voc";
 import { ExplorerView } from "@/views/ExplorerView";
@@ -128,7 +128,6 @@ export default function App() {
       if (view === "overview") {
         setOverview(await apiRequest<OverviewData>(`/api/overview?${ovQ}`, role));
       } else if (view === "explorer" || view === "priority") {
-        if (!overview) setOverview(await apiRequest<OverviewData>(`/api/overview?${ovQ}`, role));
         const eq = new URLSearchParams({
           period: filters.period,
           site: filters.site,
@@ -141,7 +140,12 @@ export default function App() {
           page: String(filters.page),
           page_size: "20",
         });
-        setExplorerData(await apiRequest(`/api/explorer?${eq}`, role));
+        const [ov, exp] = await Promise.all([
+          apiRequest<OverviewData>(`/api/overview?${ovQ}`, role),
+          apiRequest(`/api/explorer?${eq}`, role),
+        ]);
+        setOverview(ov);
+        setExplorerData(exp);
       } else if (view === "themes") {
         const [ov, pv, ev] = await Promise.all([
           apiRequest<OverviewData>(`/api/overview?${ovQ}`, role),
@@ -152,9 +156,19 @@ export default function App() {
         setProviders(pv.providers || []);
         setEvalSummary(ev);
       } else if (view === "review") {
-        setReviewQueue(await apiRequest("/api/review/queue?mode=needs_review&limit=25", role));
+        const [rq, ov] = await Promise.all([
+          apiRequest("/api/review/queue?mode=needs_review&limit=25", role),
+          apiRequest<OverviewData>(`/api/overview?${ovQ}`, role),
+        ]);
+        setReviewQueue(rq);
+        setOverview(ov);
       } else if (view === "intake") {
-        setIntakeData(await apiRequest("/api/intake", role));
+        const [intk, ov] = await Promise.all([
+          apiRequest("/api/intake", role),
+          apiRequest<OverviewData>(`/api/overview?${ovQ}`, role),
+        ]);
+        setIntakeData(intk);
+        setOverview(ov);
       } else if (view === "reports") {
         const [rep, act] = await Promise.all([
           apiRequest("/api/reports", role),
@@ -228,13 +242,12 @@ export default function App() {
   ) {
     return (
       <MotionConfig reducedMotion="user">
-        <AnimatePresence mode="wait">
+        <div className="min-h-screen bg-[#050608] text-zinc-100">
           <motion.div
             key={surfaceMode}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0.92 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
           >
             {surfaceMode === "landing" && (
               <LandingPage
@@ -272,7 +285,7 @@ export default function App() {
               />
             )}
           </motion.div>
-        </AnimatePresence>
+        </div>
       </MotionConfig>
     );
   }
@@ -319,11 +332,11 @@ export default function App() {
           setSurfaceMode("landing");
         }}
         onSignOut={() => {
-          clearSessionAuth();
-          setSessionNotice("Bạn đã đăng xuất phiên làm việc.");
+          void logoutWithRevocation(role);
+          setSessionNotice("Bạn đã đăng xuất và thu hồi phiên làm việc (SEC 02).");
           window.location.hash = "login";
           setSurfaceMode("login");
-          showToast("Đã đăng xuất phiên làm việc");
+          showToast("Đã đăng xuất và thu hồi token phiên");
         }}
       />
 
@@ -413,7 +426,7 @@ export default function App() {
           )}
 
           {view === "intake" && intakeData && (
-            <IntakeView role={role} data={intakeData} onToast={showToast} />
+            <IntakeView role={role} data={intakeData} onReload={loadView} onToast={showToast} />
           )}
 
           {view === "reports" && (
@@ -429,7 +442,9 @@ export default function App() {
             />
           )}
 
-          {view === "governance" && govData && <GovernanceView data={govData} />}
+          {view === "governance" && govData && (
+            <GovernanceView data={govData} role={role} onToast={showToast} />
+          )}
 
           {view === "copilot" && (
             <CopilotView
@@ -444,6 +459,17 @@ export default function App() {
 
       <EvidenceDrawer
         item={drawerItem}
+        canDelete={role === "admin"}
+        onDelete={async (id) => {
+          try {
+            await apiRequest(`/api/item/${encodeURIComponent(id)}`, role, { method: "DELETE" });
+            setDrawerItem(null);
+            showToast(`Đã xóa bản ghi ${id} (đã ghi deletion_ledger & cập nhật báo cáo).`);
+            await loadView();
+          } catch (e: any) {
+            showToast(`Lỗi xóa bản ghi: ${e?.message || "Không thành công"}`);
+          }
+        }}
         onClose={() => setDrawerItem(null)}
         onCopyId={(id) => {
           navigator.clipboard?.writeText(id);

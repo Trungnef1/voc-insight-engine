@@ -347,7 +347,7 @@ export function LoginPage({ sessionNotice, onSuccess, onBackToSite }: LoginPageP
                       key={item.account}
                       type="button"
                       disabled={loading || Boolean(quickLoading) || success}
-                      onClick={() => completeLogin(item.account, "", true)}
+                      onClick={() => completeLogin(item.account, "demo123", true)}
                       className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-3 text-center transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-800 dark:bg-[#12151B] dark:hover:border-zinc-700 dark:hover:bg-zinc-800/70"
                     >
                       {isBusy ? (

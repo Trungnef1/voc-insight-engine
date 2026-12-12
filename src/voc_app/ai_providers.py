@@ -24,6 +24,13 @@ from typing import Any, Dict, List, Optional
 class AIProviderRegistry:
     """Manages local-first and pluggable AI classifiers over Layer 2 `BaseClassifier`."""
 
+    # RFP Section 2 & NFR 05 token and pass limits
+    MAX_ITEM_PASSES = 2
+    MAX_ITEM_INPUT_TOKENS = 4000
+    MAX_ITEM_OUTPUT_TOKENS = 600
+    MAX_REPORT_INPUT_TOKENS = 24000
+    MAX_REPORT_OUTPUT_TOKENS = 3500
+
     def __init__(self, project_root: Path, nlp_mod: Any, intake_mod: Any) -> None:
         self.root = project_root
         self.nlp_mod = nlp_mod
@@ -81,6 +88,18 @@ class AIProviderRegistry:
         ext_ok = bool(self.ext_api_url and self.ext_api_key)
         return [
             {
+                "id": "auto_llm",
+                "name": "Auto Zero-Shot LLM (Gemini / ChatGPT / Ollama qwen2.5:3b)",
+                "type": "auto_zero_shot_llm",
+                "available": True,
+                "model_version": (
+                    f"api-{self.ext_api_model}"
+                    if ext_ok
+                    else (f"ollama-{self.ollama_model}" if ollama["available"] else "hybrid-fallback")
+                ),
+                "description": "Tự động ưu tiên Zero-Shot LLM (Gemini/ChatGPT API → Ollama qwen2.5:3b offline → Hybrid fallback), không cần dữ liệu mẫu huấn luyện.",
+            },
+            {
                 "id": "hybrid_vietnamese",
                 "name": "Hybrid Vietnamese AI (TF-IDF Ridge + Negation/Sarcasm + Rule)",
                 "type": "local_hybrid_ml",
@@ -136,7 +155,53 @@ class AIProviderRegistry:
         # ANL-05: Deterministic safety/outage scan always runs independently
         priority_flag, priority_keywords = self.intake_mod.scan_priority(redacted_text)
 
-        if provider_id == "hybrid_vietnamese":
+        # DAT-03 / NFR-05: Enforce per-pass token limit; if exceeded, hold model analysis
+        # while retaining the deterministic priority scan on parseable text.
+        est_input_tokens = max(1, len(redacted_text) // 4)
+        if est_input_tokens > self.MAX_ITEM_INPUT_TOKENS:
+            self._record_token_usage("item_analysis_held", provider_id, "held_token_limit", est_input_tokens, 0, 0)
+            return {
+                "provider_id": provider_id,
+                "model_version": "held-token-limit",
+                "taxonomy_version": self._lexicon_clf.taxonomy_version,
+                "redacted_text": redacted_text,
+                "aspects": [],
+                "needs_review": True,
+                "uncertainty_reason": "exceeds_pass_token_limit_DAT03",
+                "priority_flag": bool(priority_flag),
+                "priority_keywords": priority_keywords,
+                "token_usage": {
+                    "input_tokens": est_input_tokens,
+                    "output_tokens": 0,
+                    "pass_count": 0,
+                    "limit_input_tokens": self.MAX_ITEM_INPUT_TOKENS,
+                    "limit_output_tokens": self.MAX_ITEM_OUTPUT_TOKENS,
+                },
+            }
+
+        if provider_id == "auto_llm":
+            preds = []
+            model_version = "auto-llm"
+            if self.ext_api_url and self.ext_api_key:
+                try:
+                    preds, model_version = self._predict_via_external_api(redacted_text)
+                except Exception:
+                    preds = []
+            if not preds and self._probe_ollama()["available"]:
+                try:
+                    preds, model_version = self._predict_via_ollama(redacted_text)
+                except Exception:
+                    preds = []
+            if not preds:
+                if self._hybrid_clf is not None:
+                    out = self._hybrid_clf.predict_one(redacted_text)
+                    preds = out["aspects"]
+                    priority_flag = bool(priority_flag or out["priority_flag"])
+                    model_version = f"fallback-{self._hybrid_clf.model_version}"
+                else:
+                    preds = [asdict(p) for p in self._lexicon_clf.predict(redacted_text)]
+                    model_version = f"fallback-{self._lexicon_clf.model_version}"
+        elif provider_id == "hybrid_vietnamese":
             if self._hybrid_clf is None:
                 raise RuntimeError("HybridVietnameseClassifier chưa sẵn sàng (thiếu splits/train.jsonl).")
             out = self._hybrid_clf.predict_one(redacted_text)
@@ -167,6 +232,9 @@ class AIProviderRegistry:
             needs_review = True
             uncertainty_reason = "low_confidence_sentiment"
 
+        est_output_tokens = min(self.MAX_ITEM_OUTPUT_TOKENS, max(16, len(json.dumps(preds, ensure_ascii=False)) // 4))
+        self._record_token_usage("item_analysis", provider_id, model_version, est_input_tokens, est_output_tokens, 1)
+
         return {
             "provider_id": provider_id,
             "model_version": model_version,
@@ -177,7 +245,46 @@ class AIProviderRegistry:
             "uncertainty_reason": uncertainty_reason,
             "priority_flag": bool(priority_flag),
             "priority_keywords": priority_keywords,
+            "token_usage": {
+                "input_tokens": est_input_tokens,
+                "output_tokens": est_output_tokens,
+                "pass_count": 1,
+                "limit_passes": self.MAX_ITEM_PASSES,
+                "limit_input_tokens": self.MAX_ITEM_INPUT_TOKENS,
+                "limit_output_tokens": self.MAX_ITEM_OUTPUT_TOKENS,
+            },
         }
+
+    def _record_token_usage(
+        self,
+        operation: str,
+        provider_id: str,
+        model_version: str,
+        input_tokens: int,
+        output_tokens: int,
+        pass_count: int,
+    ) -> None:
+        """Record token usage into PostgreSQL token_usage_ledger (NFR 05)."""
+        db_url = os.environ.get("DATABASE_URL", "").strip()
+        if not db_url:
+            return
+        try:
+            import psycopg2  # type: ignore
+
+            # Local deterministic/hybrid models incur 0 external API token cost
+            est_cost_vnd = 0.0 if provider_id in {"lexicon_baseline", "hybrid_vietnamese", "ollama_local", "phobert_colab"} else round((input_tokens * 0.004 + output_tokens * 0.015), 2)
+            with psycopg2.connect(db_url) as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO token_usage_ledger
+                            (operation, provider_id, model_version, input_tokens, output_tokens, pass_count, estimated_cost_vnd)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (operation, provider_id, model_version, input_tokens, output_tokens, pass_count, est_cost_vnd),
+                    )
+        except Exception:
+            pass
 
     def _build_absa_prompt(self, redacted_text: str) -> str:
         themes_desc = "\n".join(

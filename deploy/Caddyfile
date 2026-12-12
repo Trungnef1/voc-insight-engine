@@ -1,0 +1,17 @@
+# SongNhat VoC Insight Engine — Production HTTPS Reverse Proxy (SEC 07)
+# Set VOC_DOMAIN in .env (e.g. voc.songnhat.com.vn for automatic Let's Encrypt TLS,
+# or localhost / internal IP with `tls internal` for on-premise LAN deployment).
+
+{$VOC_DOMAIN:localhost} {
+    encode gzip zstd
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    reverse_proxy backend:8080
+}

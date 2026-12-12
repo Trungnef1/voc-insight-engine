@@ -1,0 +1,51 @@
+# SongNhat VoC Insight Engine — Enterprise Production Compose Overlay (SEC 07, NFR 06, NFR 07)
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+services:
+  db:
+    restart: unless-stopped
+    ports: !override []
+
+  ai-engine:
+    restart: unless-stopped
+    ports: !override []
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    restart: unless-stopped
+    ports: !override []
+    environment:
+      VOC_ENV: production
+      VOC_AUTH_SECRET: ${VOC_AUTH_SECRET:?Set a strong >=32-char VOC_AUTH_SECRET in .env}
+      VOC_ADMIN_PASSWORD: ${VOC_ADMIN_PASSWORD:?Set VOC_ADMIN_PASSWORD in .env}
+      VOC_REVIEWER_PASSWORD: ${VOC_REVIEWER_PASSWORD:?Set VOC_REVIEWER_PASSWORD in .env}
+      VOC_VIEWER_PASSWORD: ${VOC_VIEWER_PASSWORD:?Set VOC_VIEWER_PASSWORD in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      VOC_DOMAIN: ${VOC_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  caddy_data:
+  caddy_config:
