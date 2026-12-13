@@ -295,8 +295,8 @@ class AIProviderRegistry:
             "Chỉ chọn theme_id trong danh sách sau:\n"
             f"{themes_desc}\n"
             "Với mỗi khía cạnh xuất hiện, trả về JSON array các object có dạng:\n"
-            '[{"theme_id":"...", "sentiment":"positive|negative|mixed|neutral", "quote":"trích đoạn nguyên văn", "confidence":0.85}]\n'
-            "Không tự suy diễn nguyên nhân gốc rễ. Văn bản:\n"
+            '[{"theme_id":"...", "sentiment":"positive|negative|mixed|neutral", "quote":"trích đoạn ngắn", "confidence":0.85}]\n'
+            "Chỉ trả về duy nhất JSON array hợp lệ, không giải thích thêm, không tự suy diễn nguyên nhân gốc rễ. Văn bản:\n"
             f"{redacted_text[:3000]}"
         )
 
@@ -344,7 +344,7 @@ class AIProviderRegistry:
                 "model": self.ollama_model,
                 "prompt": self._build_absa_prompt(redacted_text),
                 "stream": False,
-                "options": {"num_predict": 600, "temperature": 0.1},
+                "options": {"num_predict": 220, "temperature": 0.1},
             }
         ).encode("utf-8")
         req = urllib.request.Request(
