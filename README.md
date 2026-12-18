@@ -162,10 +162,12 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+Lần khởi động đầu, `ai-engine` tự nạp 891 bản ghi pilot từ `5_layer_core` vào PostgreSQL nếu bảng `items` còn trống (đặt `VOC_SEED_DEMO=0` trong `.env` để tắt khi dùng dữ liệu thật). Muốn nạp lại thủ công: `docker compose exec ai-engine python scripts/sync_5layer_to_pg.py`.
+
 Sau khi các container ở trạng thái `healthy` / `running`:
 - **Ứng dụng Web (Public + Login + Workspace):** `http://127.0.0.1:8080/`
-- **Python AI Engine:** `http://127.0.0.1:8001/`
-- **PostgreSQL 16:** `localhost:5432` (user/pass/db mặc định: `voc` / `voc` / `voc_insight`)
+- **Python AI Engine:** `http://127.0.0.1:8001/` (chỉ mở trên máy local — service nội bộ, không có xác thực riêng)
+- **PostgreSQL 16:** `127.0.0.1:5432` (user/pass/db mặc định: `voc` / `voc` / `voc_insight`)
 
 ### Tài khoản demo xác thực (`/api/auth/login`)
 Hệ thống sử dụng xác thực qua API với 3 vai trò RBAC (`admin`, `reviewer`, `viewer`) và mật khẩu không rỗng ở môi trường demo (ví dụ `demo123`):

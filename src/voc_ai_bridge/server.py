@@ -170,6 +170,47 @@ def create_ai_bridge_app(project_root: Path | None = None) -> Flask:
     return app
 
 
+def seed_demo_data_if_empty(project_root: Path | None = None) -> None:
+    """Nạp dữ liệu pilot 5_layer_core vào PostgreSQL nếu bảng `items` còn trống.
+
+    Giúp `docker compose up` trên máy mới có ngay 891 bản ghi demo thay vì dashboard rỗng.
+    Tắt bằng VOC_SEED_DEMO=0 (ví dụ khi đã nạp dữ liệu thật).
+    """
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    if not db_url or os.environ.get("VOC_SEED_DEMO", "1").strip() == "0":
+        return
+    import importlib.util
+    import time
+
+    import psycopg2  # type: ignore
+
+    root = project_root or Path(__file__).resolve().parents[2]
+    # Chờ PostgreSQL + migration sẵn sàng (bảng items có thể chưa tồn tại ngay lúc khởi động)
+    for _ in range(30):
+        try:
+            with psycopg2.connect(db_url) as conn, conn.cursor() as cur:
+                cur.execute("SELECT COUNT(*) FROM items")
+                count = cur.fetchone()[0]
+            break
+        except Exception:
+            time.sleep(2)
+    else:
+        print("[seed] PostgreSQL/bảng items chưa sẵn sàng — bỏ qua nạp demo.", flush=True)
+        return
+    if count:
+        return
+    spec = importlib.util.spec_from_file_location("sync_5layer_to_pg", root / "scripts" / "sync_5layer_to_pg.py")
+    if spec is None or spec.loader is None:
+        return
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    try:
+        mod.sync_to_postgres(db_url)
+    except Exception as exc:  # không chặn service nếu nạp demo lỗi
+        print(f"[seed] Nạp dữ liệu demo thất bại: {exc}", flush=True)
+
+
 if __name__ == "__main__":
+    seed_demo_data_if_empty()
     port = int(os.environ.get("AI_ENGINE_PORT", "8001"))
     create_ai_bridge_app().run(host="0.0.0.0", port=port, debug=False)

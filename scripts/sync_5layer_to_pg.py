@@ -43,8 +43,8 @@ def sync_to_postgres(database_url: str) -> None:
             )
 
         # 2. Items & Labels
-        norm_index = svc._load_normalized_index()
-        records = svc._load_classifications()
+        norm_index = svc._load_normalized_index_from_files()
+        records = svc._load_classifications_from_files()
         for rec in records:
             rid = rec["record_id"]
             norm = norm_index.get(rid, {})

@@ -12,7 +12,7 @@ WORKDIR /app
 COPY db /app/db
 COPY rust_dashboard /app/rust_dashboard
 WORKDIR /app/rust_dashboard
-RUN cargo build --release
+RUN cargo build --release --locked
 
 # Stage 3: Runtime
 FROM debian:bookworm-slim

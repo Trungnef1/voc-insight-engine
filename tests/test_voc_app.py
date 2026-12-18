@@ -1,3 +1,4 @@
+import os
 import shutil
 import tempfile
 import unittest
@@ -7,6 +8,20 @@ from voc_app.app import create_app
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# Các test này chạy trên dữ liệu file 5_layer_core. Nếu máy đang đặt DATABASE_URL,
+# VocService sẽ đọc/ghi PostgreSQL thật (rỗng → test fail, hoặc test ghi đè dữ liệu demo).
+_SAVED_DATABASE_URL = None
+
+
+def setUpModule() -> None:
+    global _SAVED_DATABASE_URL
+    _SAVED_DATABASE_URL = os.environ.pop("DATABASE_URL", None)
+
+
+def tearDownModule() -> None:
+    if _SAVED_DATABASE_URL is not None:
+        os.environ["DATABASE_URL"] = _SAVED_DATABASE_URL
 
 
 class VocAppApiTests(unittest.TestCase):

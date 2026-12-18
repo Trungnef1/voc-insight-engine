@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voc}
       POSTGRES_DB: ${POSTGRES_DB:-voc_insight}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/migrations:/docker-entrypoint-initdb.d:ro
@@ -29,10 +29,13 @@ services:
       VOC_AI_API_URL: ${VOC_AI_API_URL:-}
       VOC_AI_API_KEY: ${VOC_AI_API_KEY:-}
       VOC_AI_MODEL: ${VOC_AI_MODEL:-gpt-4o-mini}
+      VOC_SEED_DEMO: ${VOC_SEED_DEMO:-1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./models:/app/models:ro
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     depends_on:
       db:
         condition: service_healthy

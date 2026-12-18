@@ -153,8 +153,11 @@ class VocService:
                 return index
             except Exception:
                 pass
+        return self._load_normalized_index_from_files()
 
-        index = {}
+    def _load_normalized_index_from_files(self) -> Dict[str, Dict[str, str]]:
+        """Read normalized CSVs from 5_layer_core (never PostgreSQL) — used for seeding."""
+        index: Dict[str, Dict[str, str]] = {}
         if not self.norm_dir.exists():
             return index
         for csv_path in sorted(self.norm_dir.glob("normalized_*.csv")):
@@ -239,8 +242,11 @@ class VocService:
                 return records
             except Exception:
                 pass
+        return self._load_classifications_from_files()
 
-        records = []
+    def _load_classifications_from_files(self) -> List[Dict[str, Any]]:
+        """Read classifications.jsonl from 5_layer_core (never PostgreSQL) — used for seeding."""
+        records: List[Dict[str, Any]] = []
         if not self.classifications_path.exists():
             return records
         with self.classifications_path.open("r", encoding="utf-8") as f:
