@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Eye,
   RefreshCw,
   Search,
@@ -30,6 +32,8 @@ interface ExplorerViewProps {
   onChangeFilter: (patch: Partial<FilterState>) => void;
   onSearch: () => void;
   onInspect: (recordId: string) => void;
+  onEnqueueReview?: (recordId: string) => Promise<void> | void;
+  onGoReview?: () => void;
 }
 
 const cardShell =
@@ -80,9 +84,12 @@ export function ExplorerView({
   onChangeFilter,
   onSearch,
   onInspect,
+  onEnqueueReview,
+  onGoReview,
 }: ExplorerViewProps) {
   const items = data.items || [];
   const [selectedId, setSelectedId] = useState<string>("");
+  const [enqueuingId, setEnqueuingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (items.length > 0 && !items.some((i) => i.record_id === selectedId)) {
@@ -98,7 +105,7 @@ export function ExplorerView({
   const pageSize = 20;
   const totalPages = Math.max(1, Math.ceil((data.total || 0) / pageSize));
   const selectCls =
-    "rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100";
+    "rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:focus:border-emerald-400 dark:focus:bg-[#1B1F27]";
 
   return (
     <div className="space-y-4 animate-view-in">
@@ -125,7 +132,7 @@ export function ExplorerView({
                   if (e.key === "Enter") onSearch();
                 }}
                 placeholder="Tìm mã bản ghi, nội dung..."
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pr-8 pl-8 text-xs text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 py-1.5 pr-8 pl-8 text-xs text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:focus:border-emerald-400 dark:focus:bg-[#1B1F27]"
               />
               {filters.q && (
                 <button
@@ -222,18 +229,25 @@ export function ExplorerView({
                   {items.map((it) => {
                     const isSelected = selected?.record_id === it.record_id;
                     const primaryAspect = it.aspects?.[0];
+                    const rowCls = isSelected
+                      ? "border-l-[3px] border-l-emerald-600 bg-emerald-50/95 shadow-[inset_0_1px_0_rgba(16,185,129,0.16),inset_0_-1px_0_rgba(16,185,129,0.16)] dark:border-l-emerald-400 dark:bg-emerald-500/18 dark:shadow-[inset_0_1px_0_rgba(52,211,153,0.22),inset_0_-1px_0_rgba(52,211,153,0.22)]"
+                      : it.priority_flag
+                        ? "border-l-[3px] border-l-rose-400/80 hover:border-l-rose-500 hover:bg-rose-50/70 dark:border-l-rose-500/70 dark:hover:border-l-rose-400 dark:hover:bg-rose-500/12"
+                        : "border-l-[3px] border-l-transparent hover:border-l-emerald-400/80 hover:bg-slate-100/90 dark:hover:border-l-emerald-500/70 dark:hover:bg-zinc-800/75";
                     return (
                       <tr
                         key={it.record_id}
                         onClick={() => setSelectedId(it.record_id)}
-                        className={`cursor-pointer transition-colors ${
-                          isSelected
-                            ? "bg-emerald-50/70 dark:bg-emerald-500/10"
-                            : "hover:bg-slate-50/80 dark:hover:bg-zinc-800/40"
-                        }`}
+                        className={`group cursor-pointer transition-all duration-150 active:bg-emerald-100/70 dark:active:bg-emerald-500/25 ${rowCls}`}
                       >
                         <td className="px-4 py-3 align-top">
-                          <div className="font-semibold text-slate-900 dark:text-zinc-100">
+                          <div
+                            className={`font-semibold transition-colors ${
+                              isSelected
+                                ? "text-emerald-800 dark:text-emerald-300"
+                                : "text-slate-900 group-hover:text-emerald-700 dark:text-zinc-100 dark:group-hover:text-emerald-300"
+                            }`}
+                          >
                             {it.record_id}
                           </div>
                           <div className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
@@ -300,7 +314,10 @@ export function ExplorerView({
 
           {/* Detail Panel (Right 5 cols, Sticky on Desktop) */}
           {selected && (
-            <aside className={`${cardShell} space-y-4 p-5 xl:sticky xl:top-20 xl:col-span-5`}>
+            <aside
+              key={selected.record_id}
+              className={`${cardShell} animate-view-in space-y-4 border-emerald-200/80 p-5 shadow-xs xl:sticky xl:top-20 xl:col-span-5 dark:border-emerald-500/25`}
+            >
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-zinc-800">
                 <div>
                   <div className="text-base font-semibold text-slate-900 dark:text-zinc-100">
@@ -362,14 +379,49 @@ export function ExplorerView({
                 </div>
               </div>
 
-              <Button
-                variant="primary"
-                onClick={() => onInspect(selected.record_id)}
-                className="w-full rounded-lg border-emerald-600 bg-emerald-600 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
-              >
-                <Eye className="h-3.5 w-3.5" />
-                Mở toàn bộ bằng chứng nguồn
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  variant="primary"
+                  onClick={() => onInspect(selected.record_id)}
+                  className="w-full rounded-lg border-emerald-600 bg-emerald-600 font-sans text-xs font-semibold normal-case tracking-normal text-white shadow-none hover:bg-emerald-700 dark:border-emerald-500 dark:bg-emerald-500 dark:text-zinc-950"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Mở toàn bộ bằng chứng nguồn
+                </Button>
+
+                {role !== "viewer" && !selected.needs_review && onEnqueueReview && (
+                  <Button
+                    disabled={enqueuingId === selected.record_id}
+                    onClick={async () => {
+                      setEnqueuingId(selected.record_id);
+                      try {
+                        await onEnqueueReview(selected.record_id);
+                      } finally {
+                        setEnqueuingId(null);
+                      }
+                    }}
+                    className="w-full rounded-lg border-amber-300 bg-amber-50/80 font-sans text-xs font-semibold normal-case tracking-normal text-amber-800 shadow-none hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/12 dark:text-amber-300 dark:hover:bg-amber-500/20"
+                  >
+                    <Clock className="h-3.5 w-3.5" />
+                    {enqueuingId === selected.record_id
+                      ? "Đang đưa vào hàng đợi..."
+                      : "Đưa vào hàng đợi kiểm duyệt (INS-08)"}
+                  </Button>
+                )}
+
+                {role !== "viewer" && selected.needs_review && onGoReview && (
+                  <Button
+                    onClick={onGoReview}
+                    className="w-full justify-between rounded-lg border-amber-200 bg-amber-50/50 font-sans text-xs font-medium normal-case tracking-normal text-amber-800 shadow-none hover:bg-amber-100/70 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" />
+                      Đang nằm trong hàng đợi kiểm duyệt
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                )}
+              </div>
             </aside>
           )}
         </div>

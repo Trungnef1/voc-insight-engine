@@ -222,15 +222,21 @@ class AIProviderRegistry:
 
         needs_review = False
         uncertainty_reason = ""
-        if not preds:
+        if priority_flag:
+            needs_review = True
+            uncertainty_reason = "priority_safety_review_required"
+        elif not preds:
             needs_review = True
             uncertainty_reason = "no_theme_matched"
         elif len(preds) > 5:
             needs_review = True
             uncertainty_reason = "exceeds_5_themes_limit"
-        elif any(p.get("confidence", 0.0) < 0.7 for p in preds):
+        elif any(p.get("confidence", 0.0) < 0.75 for p in preds):
             needs_review = True
             uncertainty_reason = "low_confidence_sentiment"
+        elif any(p.get("sentiment") == "mixed" for p in preds):
+            needs_review = True
+            uncertainty_reason = "mixed_sentiment_review"
 
         est_output_tokens = min(self.MAX_ITEM_OUTPUT_TOKENS, max(16, len(json.dumps(preds, ensure_ascii=False)) // 4))
         self._record_token_usage("item_analysis", provider_id, model_version, est_input_tokens, est_output_tokens, 1)

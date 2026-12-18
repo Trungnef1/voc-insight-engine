@@ -37,6 +37,16 @@ export interface FeedbackItem {
   priority_flag: boolean;
   priority_keywords: string[] | string;
   aspects: AspectPrediction[];
+  review_history?: Array<{
+    reviewer: string;
+    old_theme: string;
+    new_theme: string;
+    old_sentiment: string;
+    new_sentiment: string;
+    reason: string;
+    label_stage: string;
+    corrected_at: string;
+  }>;
   text_preview?: string;
   full_text: string;
   passage_anchor?: string;
@@ -68,6 +78,34 @@ export interface OverviewData {
     reviewed_items: number;
     reviewed_coverage_pct: number;
     unknown_event_time_items: number;
+  };
+  disclosure_control?: {
+    min_distinct_customers: number;
+    suppressed_theme_ids: string[];
+    suppressed_channels: string[];
+  };
+  measurement_views?: {
+    new_case_cohorts: Array<{ cohort_month?: string; month?: string; new_cases: number }>;
+    unknown_first_event_cases: number;
+    open_issues: {
+      open_case_count: number;
+      needs_review_case_count: number;
+      priority_case_count: number;
+    };
+  };
+  period_comparison?: {
+    available?: boolean;
+    comparable?: boolean;
+    current_period?: string;
+    previous_period?: string;
+    current_items?: number;
+    previous_items?: number;
+    delta_items?: number;
+    delta_pct?: number | null;
+    excluded_unknown_date_items?: number;
+    series_break?: boolean;
+    series_break_reason?: string | null;
+    note?: string;
   };
   survey_nps: {
     available: boolean;

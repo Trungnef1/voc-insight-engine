@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, CheckCircle2, Copy, Loader2, Sparkles, Trash2, X, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, History, Loader2, Sparkles, Trash2, X, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HighlightSpan } from "@/components/HighlightSpan";
@@ -256,6 +256,45 @@ export function EvidenceDrawer({ item, canDelete = false, onDelete, onClose, onC
                 );
               })}
             </div>
+
+            {/* INS 08: Review & Correction Provenance */}
+            {item.review_history && item.review_history.length > 0 && (
+              <div className="mt-6 border-t border-slate-200/80 pt-4 dark:border-zinc-800">
+                <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300">
+                  <History className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Lịch sử kiểm duyệt &amp; Lý do điều chỉnh (INS-08) ({item.review_history.length})
+                </div>
+                <div className="space-y-2.5">
+                  {item.review_history.map((rev, idx) => (
+                    <div
+                      key={`${rev.corrected_at}-${idx}`}
+                      className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-zinc-800 dark:bg-zinc-900/50"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-zinc-100">
+                          {rev.reviewer}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <Badge
+                            variant={rev.label_stage === "rejected" ? "negative" : "positive"}
+                            className={pillBadge}
+                          >
+                            {rev.label_stage === "rejected" ? "Từ chối" : "Đã xác nhận"}
+                          </Badge>
+                          <span className="text-[11px] tabular-nums text-slate-400 dark:text-zinc-500">
+                            {formatDateTimeVi(rev.corrected_at)}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="mt-2 rounded-lg border border-slate-200/70 bg-white px-3 py-2 text-slate-700 dark:border-zinc-800 dark:bg-[#0E1117] dark:text-zinc-200">
+                        <span className="font-medium text-slate-500 dark:text-zinc-400">Lý do: </span>
+                        {rev.reason}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </motion.div>
         </motion.div>
       )}

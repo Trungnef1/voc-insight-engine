@@ -20,6 +20,17 @@
   code, pre, .font-mono {
     font-family: var(--font-mono);
   }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  .dark select,
+  .dark option,
+  .dark optgroup {
+    background-color: #181b22;
+    color: #f4f4f5;
+  }
 }
 
 /* Industrial Brutalist CTA & Hard Offset Accent */
@@ -108,6 +119,18 @@
 [data-density="compact"] table th {
   padding-top: var(--ws-cell-y);
   padding-bottom: var(--ws-cell-y);
+}
+
+[data-density="compact"] .ws-card {
+  padding: var(--ws-card-pad) !important;
+}
+
+[data-density="compact"] .ws-grid {
+  gap: var(--ws-gap) !important;
+}
+
+[data-density="compact"] .ws-stack > :not([hidden]) ~ :not([hidden]) {
+  margin-top: var(--ws-gap) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

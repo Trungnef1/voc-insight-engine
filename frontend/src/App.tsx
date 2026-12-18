@@ -382,6 +382,7 @@ export default function App() {
           {view === "overview" && overview && (
             <OverviewView
               overview={overview}
+              role={role}
               dark={dark}
               onSelectTheme={(tid) => {
                 setFilters((f) => ({ ...f, theme_id: tid, page: 1 }));
@@ -390,6 +391,10 @@ export default function App() {
               onGoExplorer={() => setView("explorer")}
               onGoReview={() => setView("review")}
               onGoPriority={() => setView("priority")}
+              onGoIntake={() => setView("intake")}
+              onGoReports={() => setView("reports")}
+              onGoGovernance={() => setView("governance")}
+              onGoCopilot={() => setView("copilot")}
             />
           )}
 
@@ -404,6 +409,23 @@ export default function App() {
               onChangeFilter={(patch) => setFilters((f) => ({ ...f, ...patch }))}
               onSearch={loadView}
               onInspect={openItemDrawer}
+              onEnqueueReview={async (recordId) => {
+                try {
+                  await apiRequest("/api/review/enqueue", role, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      record_id: recordId,
+                      reason: "manual_review_requested_INS08",
+                    }),
+                  });
+                  showToast(`Đã đưa ${recordId} vào hàng đợi kiểm duyệt (INS-08).`);
+                  await loadView();
+                } catch (e: any) {
+                  showToast(`Lỗi đưa vào hàng đợi: ${e?.message || "Không thành công"}`);
+                }
+              }}
+              onGoReview={() => setView("review")}
             />
           )}
 

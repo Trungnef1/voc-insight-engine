@@ -58,8 +58,11 @@ export const VI_VN = {
   } as Record<string, string>,
   stages: {
     draft: "Nháp (AI)",
+    under_review: "Đang kiểm duyệt",
+    approved: "Đã phê duyệt",
     reviewed: "Đã kiểm duyệt",
     rejected: "Đã từ chối",
+    superseded: "Bản thay thế",
   } as Record<string, string>,
   common: {
     loading: "Đang tải dữ liệu...",

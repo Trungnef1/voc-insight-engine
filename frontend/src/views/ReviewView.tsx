@@ -110,7 +110,7 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
   };
 
   const ctrlCls =
-    "rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/90 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400";
+    "rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/90 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400 dark:focus:bg-zinc-900";
 
   const activeAspect = activeItem?.aspects?.[0] || {
     theme_id: "product_quality",
@@ -231,19 +231,26 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
               {filteredItems.slice(0, 20).map((it) => {
                 const asp = it.aspects?.[0];
                 const isSelected = activeItem?.record_id === it.record_id;
+                const itemCls = isSelected
+                  ? "border-l-[3px] border-l-emerald-600 bg-emerald-50/95 ring-1 ring-inset ring-emerald-500/20 dark:border-l-emerald-400 dark:bg-emerald-500/18 dark:ring-emerald-400/25"
+                  : it.priority_flag
+                    ? "border-l-[3px] border-l-rose-400/80 hover:border-l-rose-500 hover:bg-rose-50/70 dark:border-l-rose-500/70 dark:hover:border-l-rose-400 dark:hover:bg-rose-500/12"
+                    : "border-l-[3px] border-l-transparent hover:border-l-emerald-400/80 hover:bg-slate-100/90 dark:hover:border-l-emerald-500/70 dark:hover:bg-zinc-800/75";
                 return (
                   <button
                     key={it.record_id}
                     type="button"
                     onClick={() => setSelectedId(it.record_id)}
-                    className={`block w-full cursor-pointer p-4 text-left transition ${
-                      isSelected
-                        ? "bg-emerald-50/75 dark:bg-emerald-500/12"
-                        : "hover:bg-slate-50/80 dark:hover:bg-zinc-900/50"
-                    }`}
+                    className={`group block w-full cursor-pointer p-4 text-left transition-all duration-150 ${itemCls}`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <span className="font-semibold text-xs text-slate-900 dark:text-zinc-100">
+                      <span
+                        className={`text-xs font-semibold transition-colors ${
+                          isSelected
+                            ? "text-emerald-800 dark:text-emerald-300"
+                            : "text-slate-900 group-hover:text-emerald-700 dark:text-zinc-100 dark:group-hover:text-emerald-300"
+                        }`}
+                      >
                         {it.record_id}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -290,8 +297,9 @@ export function ReviewView({ role, queue, onReload, onToast }: ReviewViewProps) 
           {/* Right: Detail & Decision Panel */}
           {activeItem && activeEdit && (
             <section
+              key={activeItem.record_id}
               aria-label="Chi tiết kiểm duyệt"
-              className={`${cardShell} space-y-4 p-5 xl:col-span-7`}
+              className={`${cardShell} animate-view-in space-y-4 border-emerald-200/80 p-5 shadow-xs xl:col-span-7 dark:border-emerald-500/25`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-zinc-800/80">
                 <div>

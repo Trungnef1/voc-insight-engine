@@ -200,7 +200,7 @@ export function IntakeView({ role, data, onReload, onToast }: IntakeViewProps) {
                 id="intake-schema-select"
                 value={schema}
                 onChange={(e) => setSchema(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400"
+                className="w-full rounded-lg border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-emerald-400 dark:focus:bg-zinc-900"
               >
                 {Object.entries(SCHEMA_GUIDES).map(([val, info]) => (
                   <option key={val} value={val}>

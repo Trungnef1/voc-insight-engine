@@ -80,6 +80,7 @@ async fn main() {
         .route("/item/:record_id", get(routes::get_item_detail).delete(routes::delete_item))
         .route("/review/queue", get(routes::get_review_queue))
         .route("/review/decision", post(routes::submit_review_decision))
+        .route("/review/enqueue", post(routes::enqueue_review_item))
         .route("/intake", get(routes::get_intake))
         .route("/intake/validate", post(routes::proxy_intake_validate))
         .route("/intake/ingest", post(routes::proxy_intake_ingest))

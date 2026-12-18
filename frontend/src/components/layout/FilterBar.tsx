@@ -27,7 +27,7 @@ export function FilterBar({ filters, overview, onChange, onRefresh, onReset }: F
   const [expanded, setExpanded] = useState(false);
 
   const selectCls =
-    "rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:hover:border-zinc-600";
+    "rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-800 outline-none transition hover:border-slate-300 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700/80 dark:bg-[#1B1F27] dark:text-zinc-100 dark:hover:border-zinc-600 dark:focus:border-emerald-400 dark:focus:bg-[#1B1F27]";
 
   const activeCount = [
     filters.period !== "all",

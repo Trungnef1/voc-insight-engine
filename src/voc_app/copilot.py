@@ -219,15 +219,26 @@ def _enhance_with_llm(
 
     # 2. Try Local Ollama if reachable
     try:
+        history_block = ""
+        if history:
+            recent_lines = []
+            for h in history[-4:]:
+                r = "Người dùng" if h.get("role") == "user" else "Trợ lý AI"
+                c = str(h.get("content", "")).strip()
+                if c:
+                    recent_lines.append(f"- {r}: {c[:320]}")
+            if recent_lines:
+                history_block = "Ngữ cảnh hội thoại gần nhất:\n" + "\n".join(recent_lines) + "\n\n"
+        ollama_prompt = f"{history_block}{user_payload}"
         req = urllib.request.Request(
             f"{ollama_url}/api/generate",
             data=json.dumps(
                 {
                     "model": ollama_model,
                     "system": system_prompt,
-                    "prompt": user_payload,
+                    "prompt": ollama_prompt,
                     "stream": False,
-                    "options": {"num_predict": 260, "temperature": 0.2},
+                    "options": {"num_predict": 320, "temperature": 0.2},
                 }
             ).encode("utf-8"),
             headers={"Content-Type": "application/json"},

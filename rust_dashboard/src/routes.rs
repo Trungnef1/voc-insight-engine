@@ -710,6 +710,29 @@ pub async fn get_item_detail(
     }
 
     let aspects = fetch_aspects(&st, &record_id).await?;
+    let rev_rows = sqlx::query(
+        "SELECT reviewer, old_theme, new_theme, old_sentiment, new_sentiment, reason, label_stage, corrected_at FROM reviewer_corrections WHERE record_id = $1 ORDER BY id DESC LIMIT 20",
+    )
+    .bind(&record_id)
+    .fetch_all(&st.pool)
+    .await
+    .unwrap_or_default();
+    let review_history: Vec<Value> = rev_rows
+        .into_iter()
+        .map(|rr| {
+            json!({
+                "reviewer": rr.get::<String, _>("reviewer"),
+                "old_theme": rr.get::<String, _>("old_theme"),
+                "new_theme": rr.get::<String, _>("new_theme"),
+                "old_sentiment": rr.get::<String, _>("old_sentiment"),
+                "new_sentiment": rr.get::<String, _>("new_sentiment"),
+                "reason": rr.get::<String, _>("reason"),
+                "label_stage": rr.get::<String, _>("label_stage"),
+                "corrected_at": rr.get::<String, _>("corrected_at"),
+            })
+        })
+        .collect();
+
     Ok(Json(json!({
         "record_id": r.get::<String, _>("record_id"),
         "case_id": r.get::<String, _>("case_id"),
@@ -725,6 +748,7 @@ pub async fn get_item_detail(
         "priority_flag": r.get::<bool, _>("priority_flag"),
         "priority_keywords": r.get::<Value, _>("priority_keywords"),
         "aspects": aspects,
+        "review_history": review_history,
         "full_text": r.get::<String, _>("full_text"),
         "passage_anchor": r.get::<String, _>("passage_anchor"),
         "exact_preview_permitted": true
@@ -908,29 +932,86 @@ pub async fn submit_review_decision(
         .await
         .map_err(|e| json_error(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
 
-    if req.decision == "edit" {
+    if req.decision == "edit" || (req.decision == "approve" && (req.new_theme_id.is_some() || req.new_sentiment.is_some())) {
+        let existing = sqlx::query(
+            "SELECT theme_id, theme_label, sentiment, evidence_span, span_start, span_end, confidence FROM labels WHERE record_id = $1 ORDER BY id ASC LIMIT 1",
+        )
+        .bind(&req.record_id)
+        .fetch_optional(&st.pool)
+        .await
+        .ok()
+        .flatten();
+
+        let prev_tid = existing
+            .as_ref()
+            .map(|r| r.get::<String, _>("theme_id"))
+            .unwrap_or_else(|| "product_quality".to_string());
+        let prev_sent = existing
+            .as_ref()
+            .map(|r| r.get::<String, _>("sentiment"))
+            .unwrap_or_else(|| "neutral".to_string());
+        let prev_span = existing
+            .as_ref()
+            .map(|r| r.get::<String, _>("evidence_span"))
+            .unwrap_or_default();
+        let prev_start = existing
+            .as_ref()
+            .map(|r| r.get::<i32, _>("span_start"))
+            .unwrap_or(0);
+        let prev_end = existing
+            .as_ref()
+            .map(|r| r.get::<i32, _>("span_end"))
+            .unwrap_or(0);
+        let prev_conf = existing
+            .as_ref()
+            .map(|r| r.get::<f64, _>("confidence"))
+            .unwrap_or(1.0);
+
+        let tid = req
+            .new_theme_id
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(prev_tid);
+        let sent = req
+            .new_sentiment
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(prev_sent);
+        let tlabel = match tid.as_str() {
+            "product_quality" => "Chất lượng & Vận hành thiết bị",
+            "pricing_quotation" | "pricing_quote" => "Báo giá & Thanh toán",
+            "delivery_leadtime" | "delivery_supply" => "Tiến độ giao hàng & Cung ứng",
+            "technical_support" | "tech_support_warranty" => "Hỗ trợ kỹ thuật & Bảo hành",
+            "safety_incident" => "An toàn & Sự cố nghiêm trọng",
+            "customer_service" | "service_attitude" => "Thái độ & Quy trình CSKH",
+            "documentation_compliance" => "Chứng từ & Hồ sơ kỹ thuật",
+            other => other,
+        };
+
         sqlx::query("DELETE FROM labels WHERE record_id = $1")
             .bind(&req.record_id)
             .execute(&st.pool)
             .await
             .map_err(|e| json_error(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
-        let tid = req
-            .new_theme_id
-            .clone()
-            .unwrap_or_else(|| "product_quality".to_string());
-        let sent = req
-            .new_sentiment
-            .clone()
-            .unwrap_or_else(|| "neutral".to_string());
         sqlx::query(
-            "INSERT INTO labels (record_id, theme_id, theme_label, sentiment, label_stage) VALUES ($1,$2,$2,$3,'reviewed')",
+            "INSERT INTO labels (record_id, theme_id, theme_label, sentiment, evidence_span, span_start, span_end, confidence, label_stage) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'reviewed')",
         )
         .bind(&req.record_id)
         .bind(&tid)
+        .bind(tlabel)
         .bind(&sent)
+        .bind(&prev_span)
+        .bind(prev_start)
+        .bind(prev_end)
+        .bind(prev_conf)
         .execute(&st.pool)
         .await
         .map_err(|e| json_error(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+    } else if req.decision == "approve" {
+        let _ = sqlx::query("UPDATE labels SET label_stage = 'reviewed' WHERE record_id = $1")
+            .bind(&req.record_id)
+            .execute(&st.pool)
+            .await;
     }
 
     sqlx::query(
@@ -984,6 +1065,62 @@ pub async fn submit_review_decision(
     Ok(Json(
         json!({ "status": "ok", "record_id": req.record_id, "label_stage": new_stage }),
     ))
+}
+
+#[derive(serde::Deserialize)]
+pub struct EnqueueReviewReq {
+    pub record_id: String,
+    pub reason: Option<String>,
+}
+
+pub async fn enqueue_review_item(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<EnqueueReviewReq>,
+) -> Result<Json<Value>, (StatusCode, Json<Value>)> {
+    let auth = auth_from_headers(&st, &headers).await?;
+    if auth.role != "admin" && auth.role != "reviewer" {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "Chỉ Quản trị viên hoặc Nhân viên kiểm duyệt mới có quyền đưa bản ghi vào hàng đợi kiểm duyệt (SEC 01).",
+        ));
+    }
+    let rid = req.record_id.trim();
+    if rid.is_empty() {
+        return Err(json_error(StatusCode::BAD_REQUEST, "Thiếu record_id."));
+    }
+    let reason = req
+        .reason
+        .unwrap_or_else(|| "manual_review_requested_INS08".to_string());
+
+    let res = sqlx::query(
+        "UPDATE items SET needs_review = TRUE, uncertainty_reason = $1 WHERE record_id = $2",
+    )
+    .bind(&reason)
+    .bind(rid)
+    .execute(&st.pool)
+    .await
+    .map_err(|e| json_error(StatusCode::INTERNAL_SERVER_ERROR, &e.to_string()))?;
+
+    if res.rows_affected() == 0 {
+        return Err(json_error(StatusCode::NOT_FOUND, "Không tìm thấy bản ghi."));
+    }
+
+    let _ = sqlx::query(
+        "INSERT INTO security_audit_log (actor, action, target, detail) VALUES ($1, 'review_enqueue', $2, $3)",
+    )
+    .bind(&auth.username)
+    .bind(rid)
+    .bind(&reason)
+    .execute(&st.pool)
+    .await;
+
+    Ok(Json(json!({
+        "status": "ok",
+        "record_id": rid,
+        "needs_review": true,
+        "uncertainty_reason": reason
+    })))
 }
 
 pub async fn get_intake(
